@@ -1,5 +1,7 @@
 #include "app/wall_tools.hpp"
 
+#include "app/current_model.hpp"
+
 #include <algorithm>
 #include <map>
 
@@ -38,16 +40,6 @@ Wall to_contract(const WallData& w) {
   return wall;
 }
 
-/// The model a tool call works on. Called at the start of every tool function, so the
-/// tool always sees the model that is open now. The caller holds the returned pointer
-/// for the duration of the call, which keeps the model alive if it is replaced meanwhile.
-std::shared_ptr<BuildingModel> current_model(const App& app) {
-  auto model = app.model();
-  if (!model) {
-    throw toolport::ToolError("No model is open", "no_model");
-  }
-  return model;
-}
 
 // A dynamic tool: schema and handler are plain JSON, no C++ contract types.
 // In a real application this could come from a plugin manifest or a script.

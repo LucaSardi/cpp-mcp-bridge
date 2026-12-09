@@ -33,6 +33,7 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\native\tests\room_tools_tests.cpp" />
     <ClCompile Include="..\native\tests\tool_port_tests.cpp" />
     <ClCompile Include="..\native\tests\wall_tools_tests.cpp" />
     <ClCompile Include="$(Catch2Dir)extras\catch_amalgamated.cpp">

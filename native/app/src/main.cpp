@@ -13,6 +13,7 @@
 
 #include "app/app.hpp"
 #include "app/building_model.hpp"
+#include "app/room_tools.hpp"
 #include "app/wall_tools.hpp"
 
 int main() {
@@ -24,6 +25,7 @@ int main() {
 
   // The tool set is registered once and stays the same for the lifetime of the process.
   app::register_wall_tools(port, app);
+  app::RoomTools(app).register_on(port);
 
   app.open_model(app::BuildingModel::sample());
 

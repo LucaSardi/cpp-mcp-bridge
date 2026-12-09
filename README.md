@@ -30,7 +30,7 @@ reads the list once. What the tools work on is not fixed; see
 | Path | What |
 |---|---|
 | `native/toolport/` | The port. `port_interface.hpp` (std-only, what the bridge sees), `tool_port.hpp/.cpp` (typed + dynamic registration via [reflect-cpp](https://github.com/getml/reflect-cpp)) |
-| `native/app/` | The application: `App` (holds the current model), domain model, tool contracts (`wall_tools.hpp`), `main.cpp` |
+| `native/app/` | The application: `App` (holds the current model), domain model, two tool sets (`wall_tools.hpp`: free function with lambdas; `room_tools.hpp`: class with member functions and larger nested types), `main.cpp` |
 | `native/tests/` | Catch2 tests for port and tools |
 | `bridge/` | C++/CLI: `assistant_bridge.h` (native API for the app), `ManagedToolPort` (implements the C# `IToolPort`), UTF-8 marshaling |
 | `dotnet/Assistant/Contracts/` | `IToolPort`, `ToolDescriptor`, … — the contract between bridge and C# (namespace `Assistant.Contracts`, part of `Assistant.dll`) |
@@ -70,6 +70,35 @@ port.add<AddWallArgs, AddWallResult>(
 A tool definition carries `name`, `title`, `description`, `inputSchema`, `outputSchema`
 and `annotations` (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`,
 `openWorldHint`). A name can be registered only once.
+
+### A tool set as a class
+
+`RoomTools` (`native/app/include/app/room_tools.hpp`) is the second tool set. Its tools
+are member functions, registered with `std::bind_front`; the port keeps a copy of the
+object:
+
+```cpp
+class RoomTools {
+ public:
+  explicit RoomTools(App& app);
+  void register_on(toolport::ToolPort& port) const;
+
+  toolport::ToolResult<AddRoomsResult> add_rooms(const AddRoomsArgs& args) const;
+  GetRoomScheduleResult get_room_schedule(const GetRoomScheduleArgs& args) const;
+};
+
+// in register_on:
+port.add<AddRoomsArgs, AddRoomsResult>({.name = "add_rooms", /* ... */},
+                                       std::bind_front(&RoomTools::add_rooms, *this));
+
+// at startup:
+app::RoomTools(app).register_on(port);
+```
+
+Its contract types show what the port handles beyond flat structs: several levels of
+nesting (`AddRoomsArgs` → `RoomSpec` → `Fixture` → `Point`), several lists per struct,
+optional groups (`defaults`, `detail`), enums inside lists, and validators deep inside
+the nesting. `get_room_schedule` returns rooms grouped by storey with totals per usage.
 
 ### Tools and the running application
 

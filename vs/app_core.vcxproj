@@ -34,11 +34,14 @@
   <ItemGroup>
     <ClCompile Include="..\native\app\src\app.cpp" />
     <ClCompile Include="..\native\app\src\building_model.cpp" />
+    <ClCompile Include="..\native\app\src\room_tools.cpp" />
     <ClCompile Include="..\native\app\src\wall_tools.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\native\app\include\app\app.hpp" />
     <ClInclude Include="..\native\app\include\app\building_model.hpp" />
+    <ClInclude Include="..\native\app\include\app\current_model.hpp" />
+    <ClInclude Include="..\native\app\include\app\room_tools.hpp" />
     <ClInclude Include="..\native\app\include\app\wall_tools.hpp" />
   </ItemGroup>
   <ItemGroup>

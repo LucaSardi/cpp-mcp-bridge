@@ -124,6 +124,33 @@ namespace Assistant
 
             Section("7. Dynamic tool (schema and handler defined at runtime in C++)");
             await CallAsync("count_walls_by_material", "{}").ConfigureAwait(false);
+
+            Section("8. Second tool set (C++ class RoomTools): nested input with several lists");
+            await CallAsync("add_rooms",
+                "{\"storey\":\"OG1\"," +
+                "\"defaults\":{\"ceiling_height_mm\":2600,\"finishes\":[{\"surface\":\"Ceiling\",\"material\":\"Gypsum plaster\",\"thickness_mm\":12.5}]}," +
+                "\"rooms\":[" +
+                "{\"name\":\"Bedroom\",\"usage\":\"Living\"," +
+                "\"outline\":[{\"x_mm\":0,\"y_mm\":0},{\"x_mm\":4000,\"y_mm\":0},{\"x_mm\":4000,\"y_mm\":3500},{\"x_mm\":0,\"y_mm\":3500}]," +
+                "\"wall_ids\":[\"W-003\"]," +
+                "\"finishes\":[{\"surface\":\"Floor\",\"material\":\"Oak parquet\",\"thickness_mm\":15}]," +
+                "\"fixtures\":[{\"type\":\"radiator\",\"position\":{\"x_mm\":200,\"y_mm\":1750}},{\"type\":\"socket\",\"position\":{\"x_mm\":3900,\"y_mm\":300},\"note\":\"double\"}]}," +
+                "{\"name\":\"Shower\",\"usage\":\"Bath\"," +
+                "\"outline\":[{\"x_mm\":4000,\"y_mm\":0},{\"x_mm\":6000,\"y_mm\":0},{\"x_mm\":4000,\"y_mm\":3000}]," +
+                "\"wall_ids\":[],\"finishes\":[],\"fixtures\":[],\"ceiling_height_mm\":2400}]}").ConfigureAwait(false);
+            // a validator three levels down:
+            await CallAsync("add_rooms",
+                "{\"storey\":\"EG\",\"rooms\":[{\"name\":\"Hall\",\"usage\":\"Corridor\"," +
+                "\"outline\":[{\"x_mm\":0,\"y_mm\":0},{\"x_mm\":1000,\"y_mm\":0},{\"x_mm\":1000,\"y_mm\":1000}]," +
+                "\"wall_ids\":[],\"finishes\":[{\"surface\":\"Floor\",\"material\":\"Screed\",\"thickness_mm\":0}],\"fixtures\":[]}]}").ConfigureAwait(false);
+            // a failure reported by the tool; nothing is created:
+            await CallAsync("add_rooms",
+                "{\"storey\":\"EG\",\"rooms\":[{\"name\":\"Store\",\"usage\":\"Storage\"," +
+                "\"outline\":[{\"x_mm\":0,\"y_mm\":0},{\"x_mm\":1000,\"y_mm\":0},{\"x_mm\":1000,\"y_mm\":1000}]," +
+                "\"wall_ids\":[\"W-999\"],\"finishes\":[],\"fixtures\":[]}]}").ConfigureAwait(false);
+
+            Section("9. Nested output: rooms grouped by storey, with totals per usage");
+            await CallAsync("get_room_schedule", "{\"storeys\":[\"OG1\"],\"usages\":[],\"detail\":{\"fixtures\":false}}").ConfigureAwait(false);
         }
 
         /// <summary>
