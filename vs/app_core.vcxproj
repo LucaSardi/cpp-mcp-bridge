@@ -22,9 +22,13 @@
   <Import Project="Native.Config.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="Native.props" />
+  <!-- Third-party headers: no warnings and no code analysis for them. -->
+  <PropertyGroup>
+    <ExternalIncludePath>$(ReflectCppIncludes);$(ExternalIncludePath)</ExternalIncludePath>
+  </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(ReflectCppIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>

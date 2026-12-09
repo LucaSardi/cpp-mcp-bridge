@@ -22,12 +22,18 @@
   <Import Project="Native.Config.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="Native.props" />
+  <!-- Third-party headers: no warnings and no code analysis for them. -->
+  <PropertyGroup>
+    <ExternalIncludePath>$(ReflectCppIncludes);$(ExternalIncludePath)</ExternalIncludePath>
+    <!-- Third-party sources: never run code analysis on them. -->
+    <RunCodeAnalysis>false</RunCodeAnalysis>
+    <EnableMicrosoftCodeAnalysis>false</EnableMicrosoftCodeAnalysis>
+    <EnableClangTidyCodeAnalysis>false</EnableClangTidyCodeAnalysis>
+  </PropertyGroup>
   <!-- reflect-cpp (JSON only) built from the sources that fetch_deps.ps1 downloads. -->
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ReflectCppIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-    </ClCompile>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>    </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="$(ReflectCppDir)src\reflectcpp.cpp" />

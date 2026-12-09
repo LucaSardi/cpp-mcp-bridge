@@ -22,10 +22,14 @@
   <Import Project="Native.Config.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="Native.props" />
+  <!-- Third-party headers: no warnings and no code analysis for them. -->
+  <PropertyGroup>
+    <ExternalIncludePath>$(ReflectCppIncludes);$(Catch2Dir)extras;$(ExternalIncludePath)</ExternalIncludePath>
+  </PropertyGroup>
   <!-- Catch2 from its single-file distribution; catch2_shim maps the <catch2/...> includes onto it. -->
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(ReflectCppIncludes);$(MSBuildThisFileDirectory)catch2_shim;$(Catch2Dir)extras;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(MSBuildThisFileDirectory)catch2_shim;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>

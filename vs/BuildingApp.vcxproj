@@ -22,9 +22,13 @@
   <Import Project="Native.Config.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="Native.props" />
+  <!-- Third-party headers: no warnings and no code analysis for them. -->
+  <PropertyGroup>
+    <ExternalIncludePath>$(ReflectCppIncludes);$(ExternalIncludePath)</ExternalIncludePath>
+  </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(ReflectCppIncludes);$(BridgeIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(BridgeIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>APP_WITH_ASSISTANT_BRIDGE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <!-- A native project does not link a C++/CLI project's import library through the project reference. -->
