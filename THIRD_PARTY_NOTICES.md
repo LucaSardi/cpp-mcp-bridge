@@ -35,7 +35,9 @@ Check the generated `obj/project.assets.json` for the exact list before distribu
 | Component | Version | Used by | License | Text |
 |---|---|---|---|---|
 | [Catch2](https://github.com/catchorg/Catch2) | v3.9.1 | `native_tests` | BSL-1.0 | [licenses/Catch2.txt](licenses/Catch2.txt) |
-| [xUnit.net](https://github.com/xunit/xunit) | 2.9.2 (+ xunit.runner.visualstudio 2.8.2) | `Assistant.Tests` | Apache-2.0 | [licenses/xunit.txt](licenses/xunit.txt) |
+| [NUnit](https://github.com/nunit/nunit) | 4.6.1 | `Assistant.Tests` | MIT | [licenses/NUnit.txt](licenses/NUnit.txt) |
+| [NUnit3TestAdapter](https://github.com/nunit/nunit3-vs-adapter) | 5.1.0 | `Assistant.Tests` (test runner integration) | MIT | [licenses/NUnit3TestAdapter.txt](licenses/NUnit3TestAdapter.txt) |
+| [NUnit.Analyzers](https://github.com/nunit/nunit.analyzers) | 4.15.0 | `Assistant.Tests` (compile-time checks) | MIT | [licenses/NUnit.Analyzers.txt](licenses/NUnit.Analyzers.txt) |
 | [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) | 17.11.1 | `Assistant.Tests` | MIT | [licenses/vstest.txt](licenses/vstest.txt) |
 | [Microsoft.NETFramework.ReferenceAssemblies](https://github.com/microsoft/dotnet) | 1.0.3 | net48 builds without the targeting pack | MIT | [licenses/Microsoft.NETFramework.ReferenceAssemblies.txt](licenses/Microsoft.NETFramework.ReferenceAssemblies.txt) |
 

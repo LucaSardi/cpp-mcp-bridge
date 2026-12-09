@@ -1,13 +1,13 @@
 using System.Text.Json.Nodes;
 using Assistant.Contracts;
 using Assistant.Mcp;
-using Xunit;
+using NUnit.Framework;
 
 namespace Assistant.Tests
 {
     public class McpToolDefinitionTests
     {
-        [Fact]
+        [Test]
         public void Maps_all_metadata_to_the_MCP_tool_shape()
         {
             var descriptor = new ToolDescriptor(
@@ -22,41 +22,41 @@ namespace Assistant.Tests
 
             JsonObject tool = McpToolDefinition.FromDescriptor(descriptor);
 
-            Assert.Equal("delete_wall", (string)tool["name"]);
-            Assert.Equal("Delete wall", (string)tool["title"]);
-            Assert.Equal("Deletes a wall.", (string)tool["description"]);
-            Assert.Equal("object", (string)tool["inputSchema"]["type"]);
-            Assert.Equal("object", (string)tool["outputSchema"]["type"]);
+            Assert.That((string)tool["name"], Is.EqualTo("delete_wall"));
+            Assert.That((string)tool["title"], Is.EqualTo("Delete wall"));
+            Assert.That((string)tool["description"], Is.EqualTo("Deletes a wall."));
+            Assert.That((string)tool["inputSchema"]["type"], Is.EqualTo("object"));
+            Assert.That((string)tool["outputSchema"]["type"], Is.EqualTo("object"));
 
             var annotations = (JsonObject)tool["annotations"];
-            Assert.Equal("Delete wall (annotation)", (string)annotations["title"]);
-            Assert.False((bool)annotations["readOnlyHint"]);
-            Assert.True((bool)annotations["destructiveHint"]);
-            Assert.True((bool)annotations["idempotentHint"]);
-            Assert.False((bool)annotations["openWorldHint"]);
+            Assert.That((string)annotations["title"], Is.EqualTo("Delete wall (annotation)"));
+            Assert.That((bool)annotations["readOnlyHint"], Is.False);
+            Assert.That((bool)annotations["destructiveHint"], Is.True);
+            Assert.That((bool)annotations["idempotentHint"], Is.True);
+            Assert.That((bool)annotations["openWorldHint"], Is.False);
 
             var icon = (JsonObject)tool["icons"][0];
-            Assert.Equal("https://example.com/delete.png", (string)icon["src"]);
-            Assert.Equal("image/png", (string)icon["mimeType"]);
-            Assert.Equal("48x48", (string)icon["sizes"][0]);
-            Assert.Equal("light", (string)icon["theme"]);
+            Assert.That((string)icon["src"], Is.EqualTo("https://example.com/delete.png"));
+            Assert.That((string)icon["mimeType"], Is.EqualTo("image/png"));
+            Assert.That((string)icon["sizes"][0], Is.EqualTo("48x48"));
+            Assert.That((string)icon["theme"], Is.EqualTo("light"));
 
-            Assert.Equal("edit", (string)tool["_meta"]["com.example/category"]);
+            Assert.That((string)tool["_meta"]["com.example/category"], Is.EqualTo("edit"));
         }
 
-        [Fact]
+        [Test]
         public void Omits_everything_that_is_not_set()
         {
             JsonObject tool = McpToolDefinition.FromDescriptor(Descriptors.Simple("plain"));
 
-            Assert.Null(tool["title"]);
-            Assert.Null(tool["outputSchema"]);
-            Assert.Null(tool["annotations"]);
-            Assert.Null(tool["icons"]);
-            Assert.Null(tool["_meta"]);
+            Assert.That(tool["title"], Is.Null);
+            Assert.That(tool["outputSchema"], Is.Null);
+            Assert.That(tool["annotations"], Is.Null);
+            Assert.That(tool["icons"], Is.Null);
+            Assert.That(tool["_meta"], Is.Null);
         }
 
-        [Fact]
+        [Test]
         public void Only_set_annotation_hints_are_sent()
         {
             var descriptor = new ToolDescriptor("t", null, "d", new ToolAnnotationsInfo(null, true, null, null, null),
@@ -64,8 +64,8 @@ namespace Assistant.Tests
 
             var annotations = (JsonObject)McpToolDefinition.FromDescriptor(descriptor)["annotations"];
 
-            Assert.Single(annotations);
-            Assert.True((bool)annotations["readOnlyHint"]);
+            Assert.That(annotations, Has.Count.EqualTo(1));
+            Assert.That((bool)annotations["readOnlyHint"], Is.True);
         }
     }
 }

@@ -1,100 +1,100 @@
 using System;
 using System.Text.Json.Nodes;
 using System.Threading;
+using System.Threading.Tasks;
 using Assistant.Contracts;
 using Assistant.Mcp;
-using Xunit;
+using NUnit.Framework;
 
 namespace Assistant.Tests
 {
     public class NativeMcpToolTests
     {
-        private static JsonObject Call(FakeToolPort port, ToolDescriptor descriptor, string argumentsJson)
+        private static Task<JsonObject> Call(FakeToolPort port, ToolDescriptor descriptor, string argumentsJson)
         {
             var tool = new NativeMcpTool(port, descriptor);
             var arguments = argumentsJson == null ? null : (JsonObject)JsonNode.Parse(argumentsJson);
-            return tool.InvokeAsync(arguments, CancellationToken.None).GetAwaiter().GetResult();
+            return tool.InvokeAsync(arguments, CancellationToken.None);
         }
 
-        [Fact]
-        public void Success_returns_text_and_structured_content()
+        [Test]
+        public async Task Success_returns_text_and_structured_content()
         {
             var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("get", Descriptors.ReflectCppFlatSchema);
             port.Add(descriptor, args => Descriptors.Ok("{\"id\":\"W-001\"}"));
 
-            JsonObject result = Call(port, descriptor, "{\"id\":\"x\"}");
+            JsonObject result = await Call(port, descriptor, "{\"id\":\"x\"}");
 
-            Assert.False((bool)result["isError"]);
-            Assert.Equal("text", (string)result["content"][0]["type"]);
-            Assert.Equal("{\"id\":\"W-001\"}", (string)result["content"][0]["text"]);
-            Assert.Equal("W-001", (string)result["structuredContent"]["id"]);
+            Assert.That((bool)result["isError"], Is.False);
+            Assert.That((string)result["content"][0]["type"], Is.EqualTo("text"));
+            Assert.That((string)result["content"][0]["text"], Is.EqualTo("{\"id\":\"W-001\"}"));
+            Assert.That((string)result["structuredContent"]["id"], Is.EqualTo("W-001"));
         }
 
-        [Fact]
-        public void Without_output_schema_there_is_no_structured_content()
+        [Test]
+        public async Task Without_output_schema_there_is_no_structured_content()
         {
             var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("get");
             port.Add(descriptor, args => Descriptors.Ok("{\"id\":\"W-001\"}"));
 
-            Assert.Null(Call(port, descriptor, "{}")["structuredContent"]);
+            Assert.That((await Call(port, descriptor, "{}"))["structuredContent"], Is.Null);
         }
 
-        [Fact]
-        public void Arguments_are_forwarded_as_json_and_null_becomes_empty_object()
+        [Test]
+        public async Task Arguments_are_forwarded_as_json_and_null_becomes_empty_object()
         {
             var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("get");
             port.Add(descriptor, args => Descriptors.Ok("{}"));
 
-            Call(port, descriptor, "{\"storey\":\"Dachgeschoß\",\"n\":[1,2]}");
-            Call(port, descriptor, null);
+            await Call(port, descriptor, "{\"storey\":\"Dachgeschoß\",\"n\":[1,2]}");
+            await Call(port, descriptor, null);
 
-            Assert.Equal("{\"storey\":\"Dachgeschoß\",\"n\":[1,2]}", port.Calls[0].Value);
-            Assert.Equal("{}", port.Calls[1].Value);
+            Assert.That(port.Calls[0].Value, Is.EqualTo("{\"storey\":\"Dachgeschoß\",\"n\":[1,2]}"));
+            Assert.That(port.Calls[1].Value, Is.EqualTo("{}"));
         }
 
-        [Theory]
-        [InlineData(ToolCallStatus.InvalidArguments, "invalid_arguments", "Invalid arguments: bad length")]
-        [InlineData(ToolCallStatus.ToolFailed, "opening_too_wide", "bad length")]
-        [InlineData(ToolCallStatus.UnknownTool, "unknown_tool", "Unknown tool: bad length")]
-        [InlineData(ToolCallStatus.InternalError, "internal_error", "Internal error: bad length")]
-        public void Failures_go_to_the_model_with_isError_and_the_code_in_meta(ToolCallStatus status, string code, string expectedText)
+        [TestCase(ToolCallStatus.InvalidArguments, "invalid_arguments", "Invalid arguments: bad length")]
+        [TestCase(ToolCallStatus.ToolFailed, "opening_too_wide", "bad length")]
+        [TestCase(ToolCallStatus.UnknownTool, "unknown_tool", "Unknown tool: bad length")]
+        [TestCase(ToolCallStatus.InternalError, "internal_error", "Internal error: bad length")]
+        public async Task Failures_go_to_the_model_with_isError_and_the_code_in_meta(ToolCallStatus status, string code, string expectedText)
         {
             var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("t", Descriptors.ReflectCppFlatSchema);
             port.Add(descriptor, args => ToolCallResult.Failure(status, "bad length", code));
 
-            JsonObject result = Call(port, descriptor, "{}");
+            JsonObject result = await Call(port, descriptor, "{}");
 
-            Assert.True((bool)result["isError"]);
-            Assert.Equal(expectedText, (string)result["content"][0]["text"]);
-            Assert.Equal(code, (string)result["_meta"][McpMeta.ErrorCodeKey]);
-            Assert.Null(result["structuredContent"]);
+            Assert.That((bool)result["isError"], Is.True);
+            Assert.That((string)result["content"][0]["text"], Is.EqualTo(expectedText));
+            Assert.That((string)result["_meta"][McpMeta.ErrorCodeKey], Is.EqualTo(code));
+            Assert.That(result["structuredContent"], Is.Null);
         }
 
-        [Fact]
-        public void Successful_results_carry_no_meta()
+        [Test]
+        public async Task Successful_results_carry_no_meta()
         {
             var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("t");
             port.Add(descriptor, args => Descriptors.Ok("{}"));
 
-            Assert.Null(Call(port, descriptor, "{}")["_meta"]);
+            Assert.That((await Call(port, descriptor, "{}"))["_meta"], Is.Null);
         }
 
-        [Fact]
+        [Test]
         public void Tool_call_results_are_either_success_or_complete_failure()
         {
             ToolCallResult ok = ToolCallResult.Success("{\"id\":1}");
-            Assert.True(ok.IsSuccess);
-            Assert.Null(ok.ErrorMessage);
-            Assert.Null(ok.ErrorCode);
+            Assert.That(ok.IsSuccess, Is.True);
+            Assert.That(ok.ErrorMessage, Is.Null);
+            Assert.That(ok.ErrorCode, Is.Null);
 
             ToolCallResult failed = ToolCallResult.Failure(ToolCallStatus.ToolFailed, "No wall", "not_found");
-            Assert.False(failed.IsSuccess);
-            Assert.Null(failed.Json);
+            Assert.That(failed.IsSuccess, Is.False);
+            Assert.That(failed.Json, Is.Null);
 
             Assert.Throws<ArgumentException>(() => ToolCallResult.Failure(ToolCallStatus.Ok, "x", "y"));
             Assert.Throws<ArgumentException>(() => ToolCallResult.Failure(ToolCallStatus.ToolFailed, "", "y"));

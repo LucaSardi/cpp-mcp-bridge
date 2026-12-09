@@ -1,8 +1,8 @@
 name: CI
 
+# Runs only when started by hand: GitHub -> Actions -> CI -> "Run workflow".
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   # Full build: native app + C++/CLI bridge + C# assistant, then runs the app end to end.

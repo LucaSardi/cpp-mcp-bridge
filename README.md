@@ -32,7 +32,7 @@ Everything stays in one process; schemas and metadata are passed in memory, neve
 | `dotnet/Assistant.Contracts/` | `IToolPort`, `ToolDescriptor`, … — the contract between bridge and C# |
 | `dotnet/Assistant/` | MCP side: `NativeMcpTool`, `NativeToolSynchronizer`, `SchemaNormalizer`, `McpToolDefinition`, `Mcp/Mock/*` |
 | `dotnet/Assistant/RealSdk/` | The same C# side with the real MCP SDK — reference file, excluded from the build |
-| `dotnet/Assistant.Tests/` | xUnit tests with a fake port |
+| `dotnet/Assistant.Tests/` | NUnit tests with a fake port |
 
 ## Registering a tool (C++)
 
@@ -197,7 +197,8 @@ compiled with the VS 2022 / .NET SDK compiler, even at `LangVersion 7.3`; there 
   P/Invoke stand-in for the bridge.
 - **The C++/CLI bridge and the net48 targets have not been compiled yet.** They need
   MSVC on Windows; the `windows` job in `.github/workflows/ci.yml` builds them and runs
-  `BuildingApp.exe` end to end.
+  `BuildingApp.exe` end to end. The workflow only runs when started by hand
+  (GitHub → Actions → CI → *Run workflow*).
 
 ## License
 
