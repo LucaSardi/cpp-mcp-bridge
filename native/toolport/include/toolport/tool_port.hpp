@@ -16,8 +16,19 @@
 // application runs: a tool function looks up the objects it needs on every call
 // (see app/app.hpp) instead of keeping references to them.
 
+// reflect-cpp is third-party code: switch off compiler and code-analysis warnings while
+// its headers are read. Doing it here, and not only in the project settings, also covers
+// Visual Studio's background analysis of open files, which ignores those settings.
+#if defined(_MSC_VER)
+#  include <codeanalysis/warnings.h>
+#  pragma warning(push, 0)
+#  pragma warning(disable : ALL_CODE_ANALYSIS_WARNINGS)
+#endif
 #include <rfl.hpp>
 #include <rfl/json.hpp>
+#if defined(_MSC_VER)
+#  pragma warning(pop)
+#endif
 
 #include <functional>
 #include <map>

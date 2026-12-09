@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 
 $ReflectCppTag = 'v0.27.1'
 $Catch2Tag = 'v3.9.1'
-$PatchRevision = '1'
+$PatchRevision = '2'
 
 $stamp = Join-Path $DepsDir ".stamp-reflectcpp-$ReflectCppTag-catch2-$Catch2Tag-patch$PatchRevision"
 if (Test-Path $stamp) { exit 0 }
@@ -74,6 +74,13 @@ Edit-Source $processedT @'
 # std::declval lives in <utility>.
 Edit-Source $viewT "#include <type_traits>`n" "#include <type_traits>`n#include <utility>`n"
 Edit-Source $processedT "#include <type_traits>`n" "#include <type_traits>`n#include <utility>`n"
+
+# reflect-cpp includes <expected> whenever the header exists. In C++20 mode MSVC's
+# <expected> is empty and prints warning STL4038 on every include, which no compiler
+# option silences. Only include it where it has content; reflect-cpp already checks
+# __cpp_lib_expected before it uses std::expected.
+$parserExpected = Join-Path $DepsDir 'reflect-cpp\include\rfl\parsing\ParserExpected.hpp'
+Edit-Source $parserExpected "#if __has_include(<expected>)`n" "#if __has_include(<expected>) && __cplusplus >= 202302L`n"
 
 New-Item -ItemType File -Force $stamp | Out-Null
 Write-Host 'fetch_deps: done'
