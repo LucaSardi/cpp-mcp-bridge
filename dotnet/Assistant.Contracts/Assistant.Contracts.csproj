@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The contract between the C++/CLI bridge and the C# assistant. No dependencies. -->
+  <PropertyGroup>
+    <RootNamespace>Assistant.Contracts</RootNamespace>
+  </PropertyGroup>
+</Project>

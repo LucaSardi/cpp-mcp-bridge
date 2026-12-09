@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The C# assistant: turns the native tools into MCP tools.
+    The MCP server is mocked (Mcp/Mock). The real SDK code is shown in comments; to switch,
+    add the package below and replace the mock types as described in the README.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Assistant</RootNamespace>
+    <!-- net48: produce Assistant.dll.config with binding redirects; the native host copies it to BuildingApp.exe.config. -->
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <!-- Copy NuGet dependencies (System.Text.Json & co.) to the output folder for the native host. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Assistant.Contracts\Assistant.Contracts.csproj" />
+  </ItemGroup>
+
+  <!-- System.Text.Json is part of .NET 8; on .NET Framework it comes from NuGet. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+  </ItemGroup>
+
+  <!--
+    Real MCP SDK version of the C# side: RealSdk/SdkNativeMcpTools.cs (reference only, not compiled).
+    To use it, add the package and delete the Compile Remove line below:
+    <PackageReference Include="ModelContextProtocol" Version="2.2.0" />
+  -->
+  <ItemGroup>
+    <Compile Remove="RealSdk\**" />
+    <None Include="RealSdk\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Assistant.Tests" />
+  </ItemGroup>
+</Project>

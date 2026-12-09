@@ -1,0 +1,17 @@
+# CMake / native
+build/
+out/
+cmake-build-*/
+CMakeUserPresets.json
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+
+# IDEs
+.idea/
+.vscode/

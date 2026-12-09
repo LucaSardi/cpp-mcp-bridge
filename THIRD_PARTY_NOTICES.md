@@ -1,0 +1,43 @@
+# Third-party notices
+
+This repository does not vendor third-party source code. The components below are
+downloaded at build time (CMake `FetchContent`, NuGet). Their full license texts are in
+[`licenses/`](licenses/). When you distribute binaries built from this repository, ship
+the notices of every component that ends up in them (marked "shipped" below).
+
+## Linked into the native application (shipped)
+
+| Component | Version | Used by | License | Text |
+|---|---|---|---|---|
+| [reflect-cpp](https://github.com/getml/reflect-cpp) | v0.27.1 | `toolport` (JSON, JSON Schema, reflection) | MIT | [licenses/reflect-cpp.txt](licenses/reflect-cpp.txt) |
+| [yyjson](https://github.com/ibireme/yyjson) | bundled with reflect-cpp | JSON parser inside reflect-cpp | MIT | [licenses/yyjson.txt](licenses/yyjson.txt) |
+| [enchantum](https://github.com/ZXShady/enchantum) | bundled with reflect-cpp | enum <-> string inside reflect-cpp | MIT | [licenses/enchantum.txt](licenses/enchantum.txt) |
+| [compile-time-regular-expressions (CTRE)](https://github.com/hanickadot/compile-time-regular-expressions) | bundled with reflect-cpp | regex validators inside reflect-cpp (only compiled in when `rfl::PatternValidator` is used) | Apache-2.0 WITH LLVM-exception | [licenses/ctre.txt](licenses/ctre.txt) |
+
+## Shipped with the C# assistant (.NET Framework 4.8)
+
+| Component | Version | Used by | License | Text |
+|---|---|---|---|---|
+| [System.Text.Json](https://github.com/dotnet/runtime) and its .NET Framework dependency packages (e.g. System.Text.Encodings.Web, System.Memory, Microsoft.Bcl.AsyncInterfaces) | 8.0.5 | `Assistant` (net48 only; part of .NET on net8.0) | MIT, .NET Foundation | [licenses/dotnet-runtime.txt](licenses/dotnet-runtime.txt) |
+
+## Only when switching to the real MCP SDK
+
+| Component | Version | Used by | License | Text |
+|---|---|---|---|---|
+| [ModelContextProtocol C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) | 2.2.0 | `dotnet/Assistant/RealSdk/` (reference file, not compiled) | Apache-2.0; older contributions MIT (licensing transition, see text) | [licenses/mcp-csharp-sdk.txt](licenses/mcp-csharp-sdk.txt) |
+
+The SDK brings further packages (e.g. Microsoft.Extensions.AI.Abstractions,
+Microsoft.Extensions.Logging.Abstractions, System.IO.Pipelines), all MIT, .NET Foundation.
+Check the generated `obj/project.assets.json` for the exact list before distributing.
+
+## Build and test only (not shipped)
+
+| Component | Version | Used by | License | Text |
+|---|---|---|---|---|
+| [Catch2](https://github.com/catchorg/Catch2) | v3.9.1 | `native_tests` | BSL-1.0 | [licenses/Catch2.txt](licenses/Catch2.txt) |
+| [xUnit.net](https://github.com/xunit/xunit) | 2.9.2 (+ xunit.runner.visualstudio 2.8.2) | `Assistant.Tests` | Apache-2.0 | [licenses/xunit.txt](licenses/xunit.txt) |
+| [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) | 17.11.1 | `Assistant.Tests` | MIT | [licenses/vstest.txt](licenses/vstest.txt) |
+| [Microsoft.NETFramework.ReferenceAssemblies](https://github.com/microsoft/dotnet) | 1.0.3 | net48 builds without the targeting pack | MIT | [licenses/Microsoft.NETFramework.ReferenceAssemblies.txt](licenses/Microsoft.NETFramework.ReferenceAssemblies.txt) |
+
+The license texts were copied from each project's repository (default branch, or the
+fetched release for reflect-cpp and Catch2) in December 2026.
