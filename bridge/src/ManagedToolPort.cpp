@@ -4,7 +4,7 @@
 
 #include <exception>
 #include <string>
-#include <vcclr.h>  // gcroot
+#include <vector>
 
 #include "Utf8.h"
 
@@ -37,16 +37,6 @@ ToolDescriptor^ ToManaged(const toolport::ToolDescriptor& d)
         ToManaged(info.annotations.idempotentHint),
         ToManaged(info.annotations.openWorldHint));
 
-    auto icons = gcnew List<ToolIconInfo^>();
-    for (const toolport::ToolIcon& icon : info.icons)
-    {
-        auto sizes = gcnew List<String^>();
-        for (const std::string& size : icon.sizes)
-        {
-            sizes->Add(FromUtf8(size));
-        }
-        icons->Add(gcnew ToolIconInfo(FromUtf8(icon.src), ToManaged(icon.mimeType), sizes, ToManaged(icon.theme)));
-    }
 
     // The schemas travel as JSON text in memory: no files, no extra serialization step.
     return gcnew ToolDescriptor(
@@ -54,48 +44,18 @@ ToolDescriptor^ ToManaged(const toolport::ToolDescriptor& d)
         ToManaged(info.title),
         FromUtf8(info.description),
         annotations,
-        icons,
-        ToManaged(info.metaJson),
         FromUtf8(d.inputSchemaJson),
         ToManaged(d.outputSchemaJson));
 }
 
-/// Native listener that forwards "tools changed" to the managed object.
-/// A named functor instead of a lambda: C++/CLI does not allow local classes
-/// (and therefore lambdas) inside member functions of ref classes.
-struct ToolsChangedForwarder
-{
-    gcroot<ManagedToolPort^> target;  // GC handle: keeps the managed object reachable
-
-    void operator()() const
-    {
-        target->RaiseToolsChanged();
-    }
-};
-
 }  // namespace
 
 ManagedToolPort::ManagedToolPort(toolport::IToolPort* nativePort)
-    : _port(nativePort), _subscription(0), _subscribed(false)
+    : _port(nativePort)
 {
     if (nativePort == nullptr)
     {
         throw gcnew ArgumentNullException("nativePort");
-    }
-
-    // C++ -> C#: the native listener holds a GC handle to this object and raises the event.
-    ToolsChangedForwarder forwarder;
-    forwarder.target = this;
-    _subscription = _port->subscribe(forwarder);
-    _subscribed = true;
-}
-
-ManagedToolPort::~ManagedToolPort()
-{
-    if (_subscribed)
-    {
-        _port->unsubscribe(_subscription);
-        _subscribed = false;
     }
 }
 
@@ -151,14 +111,5 @@ ToolCallResult^ ManagedToolPort::Invoke(String^ toolName, String^ argumentsJson)
     }
 }
 
-UInt64 ManagedToolPort::Revision::get()
-{
-    return _port->revision();
-}
-
-void ManagedToolPort::RaiseToolsChanged()
-{
-    ToolsChanged(this, EventArgs::Empty);
-}
 
 }  // namespace AssistantBridge

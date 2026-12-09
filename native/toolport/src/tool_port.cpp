@@ -1,6 +1,7 @@
 #include "toolport/tool_port.hpp"
 
 #include <exception>
+#include <mutex>
 #include <vector>
 
 namespace toolport {
@@ -70,31 +71,11 @@ void ToolPort::put(std::shared_ptr<Entry> entry) {
   if (entry->descriptor.info.name.empty()) {
     throw std::invalid_argument("Tool name must not be empty");
   }
-  if (entry->descriptor.info.metaJson) {
-    detail::require_json_object(*entry->descriptor.info.metaJson,
-                                "Tool '" + entry->descriptor.info.name + "': metaJson");
+  std::unique_lock lock(mutex_);
+  std::string name = entry->descriptor.info.name;
+  if (!tools_.emplace(name, std::move(entry)).second) {
+    throw std::invalid_argument("Tool '" + name + "' is already registered");
   }
-  {
-    std::unique_lock lock(mutex_);
-    std::string name = entry->descriptor.info.name;
-    tools_[std::move(name)] = std::move(entry);
-    ++revision_;
-  }
-  notify_changed();
-}
-
-bool ToolPort::remove(std::string_view name) {
-  {
-    std::unique_lock lock(mutex_);
-    auto it = tools_.find(name);
-    if (it == tools_.end()) {
-      return false;
-    }
-    tools_.erase(it);
-    ++revision_;
-  }
-  notify_changed();
-  return true;
 }
 
 bool ToolPort::contains(std::string_view name) const {
@@ -137,10 +118,10 @@ InvokeResult ToolPort::invoke(std::string_view tool_name, std::string_view args_
       return {InvokeStatus::UnknownTool, {},
               ToolFailure{"Unknown tool '" + std::string(tool_name) + "'", error_codes::kUnknownTool}};
     }
-    entry = it->second;  // keeps the tool alive even if it is removed meanwhile
+    entry = it->second;
     dispatcher = dispatcher_;
   }
-  // No lock is held from here on, so tools may add or remove tools.
+  // No lock is held while the tool runs, so a slow tool does not block other calls.
   if (!dispatcher) {
     dispatcher = [](const std::function<void()>& work) { work(); };
   }
@@ -154,61 +135,6 @@ InvokeResult ToolPort::invoke(std::string_view tool_name, std::string_view args_
   } catch (...) {
     return {InvokeStatus::InternalError, {},
             ToolFailure{"Unknown exception", error_codes::kInternalError}};
-  }
-}
-
-std::uint64_t ToolPort::revision() const {
-  std::shared_lock lock(mutex_);
-  return revision_;
-}
-
-SubscriptionId ToolPort::subscribe(std::function<void()> listener) {
-  std::lock_guard lock(listeners_mutex_);
-  SubscriptionId id = next_subscription_++;
-  listeners_.emplace(id, std::move(listener));
-  return id;
-}
-
-void ToolPort::unsubscribe(SubscriptionId id) {
-  std::lock_guard lock(listeners_mutex_);
-  listeners_.erase(id);
-}
-
-ToolPort::ChangeBatch ToolPort::batch_changes() {
-  std::lock_guard lock(listeners_mutex_);
-  ++open_batches_;
-  return ChangeBatch(this);
-}
-
-void ToolPort::end_batch() {
-  {
-    std::lock_guard lock(listeners_mutex_);
-    if (--open_batches_ > 0 || !changed_in_batch_) {
-      return;
-    }
-    changed_in_batch_ = false;
-  }
-  notify_changed();
-}
-
-void ToolPort::notify_changed() {
-  std::vector<std::function<void()>> listeners;
-  {
-    std::lock_guard lock(listeners_mutex_);
-    if (open_batches_ > 0) {
-      changed_in_batch_ = true;
-      return;
-    }
-    for (const auto& [id, listener] : listeners_) {
-      listeners.push_back(listener);
-    }
-  }
-  for (const auto& listener : listeners) {
-    try {
-      listener();
-    } catch (...) {
-      // A failing listener must not break registration.
-    }
   }
 }
 

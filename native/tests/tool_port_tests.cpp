@@ -56,9 +56,6 @@ struct NoArgs {};
 struct CountResult {
   int n;
 };
-struct NamesResult {
-  std::vector<std::string> names;
-};
 
 EchoResult echo(const EchoArgs& args) {
   int total = 0;
@@ -166,9 +163,7 @@ TEST_CASE("metadata is passed through unchanged") {
                        .readOnlyHint = true,
                        .destructiveHint = false,
                        .idempotentHint = true,
-                       .openWorldHint = false},
-       .icons = {{.src = "https://example.com/echo.png", .mimeType = "image/png", .sizes = {"48x48"}}},
-       .metaJson = R"({"com.example/team":"cad"})"},
+                       .openWorldHint = false}},
       echo);
 
   const auto tool = port.list_tools().at(0);
@@ -179,18 +174,21 @@ TEST_CASE("metadata is passed through unchanged") {
   CHECK(tool.info.annotations.destructiveHint == false);
   CHECK(tool.info.annotations.idempotentHint == true);
   CHECK(tool.info.annotations.openWorldHint == false);
-  REQUIRE(tool.info.icons.size() == 1);
-  CHECK(tool.info.icons[0].sizes == std::vector<std::string>{"48x48"});
-  CHECK(tool.info.metaJson == R"({"com.example/team":"cad"})");
 }
 
-TEST_CASE("invalid metaJson is rejected at registration") {
+TEST_CASE("a tool name must be set and can only be registered once") {
   ToolPort port;
-  auto register_bad = [&] {
-    port.add<EchoArgs, EchoResult>({.name = "echo", .description = "x", .metaJson = "[1,2]"}, echo);
+  add_echo(port);
+
+  CHECK_THROWS_AS(add_echo(port), std::invalid_argument);
+  auto register_unnamed = [&] {
+    port.add<EchoArgs, EchoResult>({.name = "", .description = "x"}, echo);
   };
-  CHECK_THROWS_AS(register_bad(), std::invalid_argument);
-  CHECK_FALSE(port.contains("echo"));
+  CHECK_THROWS_AS(register_unnamed(), std::invalid_argument);
+
+  CHECK(port.names() == std::vector<std::string>{"echo"});
+  CHECK(port.contains("echo"));
+  CHECK_FALSE(port.contains("other"));
 }
 
 TEST_CASE("failure via ToolResult: message and code") {
@@ -309,68 +307,6 @@ TEST_CASE("dynamic tool: raw JSON in and out") {
                   std::invalid_argument);
 }
 
-TEST_CASE("listeners are notified on every change, revision increases") {
-  ToolPort port;
-  int calls = 0;
-  auto id = port.subscribe([&] { ++calls; });
-  const auto r0 = port.revision();
-
-  add_echo(port);
-  CHECK(calls == 1);
-  CHECK(port.revision() == r0 + 1);
-
-  add_echo(port);  // replacing counts as a change
-  CHECK(calls == 2);
-
-  CHECK(port.remove("echo"));
-  CHECK_FALSE(port.remove("echo"));
-  CHECK(calls == 3);
-
-  port.unsubscribe(id);
-  add_echo(port);
-  CHECK(calls == 3);
-}
-
-TEST_CASE("batched changes notify once, nested batches at the end of the outermost") {
-  ToolPort port;
-  int calls = 0;
-  port.subscribe([&] { ++calls; });
-  {
-    auto outer = port.batch_changes();
-    add_echo(port);
-    {
-      auto inner = port.batch_changes();
-      port.remove("echo");
-      add_echo(port);
-    }
-    CHECK(calls == 0);
-  }
-  CHECK(calls == 1);
-
-  { auto empty = port.batch_changes(); }
-  CHECK(calls == 1);  // nothing changed, no notification
-}
-
-TEST_CASE("a tool may change the tool set while it runs (no deadlock)") {
-  ToolPort port;
-  port.add<NoArgs, NamesResult>({.name = "spawn", .description = "Adds a tool."}, [&port](const NoArgs&) {
-    add_echo(port);
-    port.remove("spawn");
-    return NamesResult{.names = port.names()};
-  });
-
-  int notifications = 0;
-  port.subscribe([&] {
-    ++notifications;
-    (void)port.list_tools();  // listeners may read the port
-  });
-
-  auto r = port.invoke("spawn", "{}");
-  CHECK(r.status == InvokeStatus::Ok);
-  CHECK(r.json == R"({"names":["echo"]})");
-  CHECK(notifications == 2);
-}
-
 TEST_CASE("dispatcher runs every tool call") {
   ToolPort port;
   add_echo(port);
@@ -393,7 +329,7 @@ TEST_CASE("dispatcher runs every tool call") {
   CHECK(port.invoke("echo", R"({"text":"a","items":[]})").status == InvokeStatus::InternalError);
 }
 
-TEST_CASE("concurrent invokes and registrations") {
+TEST_CASE("concurrent invokes") {
   ToolPort port;
   add_echo(port);
   std::atomic<int> ok{0};
@@ -405,13 +341,6 @@ TEST_CASE("concurrent invokes and registrations") {
       }
     });
   }
-  threads.emplace_back([&] {
-    for (int i = 0; i < 200; ++i) {
-      port.add_dynamic({.name = "tmp", .description = "x"}, R"({"type":"object"})", std::nullopt,
-                       [](std::string_view) { return std::string("{}"); });
-      port.remove("tmp");
-    }
-  });
   for (auto& th : threads) th.join();
   CHECK(ok == 800);
 }

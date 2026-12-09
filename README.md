@@ -2,35 +2,39 @@
 
 A native C++ application owns all logic and registers its tools on **one port**.
 A C++/CLI bridge hands that port to a C# assistant, which turns every tool into an
-MCP tool. The MCP server is **mocked** (it speaks real MCP JSON-RPC for `tools/list`,
-`tools/call` and `notifications/tools/list_changed`); the code for the real
+MCP tool. The MCP server is **mocked** (it speaks real MCP JSON-RPC for `tools/list`
+and `tools/call`); the code for the real
 [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) is shown next to every mock.
 
 ```
  BuildingApp.exe (native C++20)                AssistantBridge.dll (C++/CLI, /clr)     Assistant.dll (C# 7.3, .NET Framework 4.8)
 ┌───────────────────────────────┐            ┌──────────────────────────────┐        ┌──────────────────────────────────────────┐
-│ app logic (BuildingModel)     │            │ assistant_bridge::start()    │        │ AssistantHost                            │
-│ register_wall_tools(port)     │            │                              │        │  NativeToolSynchronizer ── ToolsChanged  │
+│ App ── current BuildingModel  │            │ assistant_bridge::start()    │        │ AssistantHost                            │
+│ register_wall_tools(port,app) │            │                              │        │  NativeToolRegistration (once, at start) │
 │                               │  IToolPort │ ManagedToolPort : IToolPort  │ IToolPort  NativeMcpTool (per tool)             │
 │ toolport::ToolPort  ◄─────────┼────────────┤  ListTools()  ──────────────►├───────►│  SchemaNormalizer, McpToolDefinition     │
 │  add<In,Out>(info, fn)        │            │  Invoke()     ◄──────────────┤◄───────│  Mock MCP server + client (JSON-RPC)     │
-│  add_dynamic(info, schema, h) │  listener  │  ToolsChanged event ────────►├───────►│                                          │
-│  invoke / list_tools          ├───────────►│                              │        │                                          │
+│  add_dynamic(info, schema, h) │            │                              │        │                                          │
+│  invoke / list_tools          │            │                              │        │                                          │
 └───────────────────────────────┘            └──────────────────────────────┘        └──────────────────────────────────────────┘
 ```
 
 Everything stays in one process; schemas and metadata are passed in memory, never via files.
+
+The tool set is fixed: the application registers every tool at startup, and the assistant
+reads the list once. What the tools work on is not fixed; see
+[Tools and the running application](#tools-and-the-running-application).
 
 ## Repository layout
 
 | Path | What |
 |---|---|
 | `native/toolport/` | The port. `port_interface.hpp` (std-only, what the bridge sees), `tool_port.hpp/.cpp` (typed + dynamic registration via [reflect-cpp](https://github.com/getml/reflect-cpp)) |
-| `native/app/` | The application: domain model, tool contracts (`wall_tools.hpp`), `main.cpp` |
+| `native/app/` | The application: `App` (holds the current model), domain model, tool contracts (`wall_tools.hpp`), `main.cpp` |
 | `native/tests/` | Catch2 tests for port and tools |
 | `bridge/` | C++/CLI: `assistant_bridge.h` (native API for the app), `ManagedToolPort` (implements the C# `IToolPort`), UTF-8 marshaling |
 | `dotnet/Assistant/Contracts/` | `IToolPort`, `ToolDescriptor`, … — the contract between bridge and C# (namespace `Assistant.Contracts`, part of `Assistant.dll`) |
-| `dotnet/Assistant/` | MCP side: `NativeMcpTool`, `NativeToolSynchronizer`, `SchemaNormalizer`, `McpToolDefinition`, `Mcp/Mock/*` |
+| `dotnet/Assistant/` | MCP side: `NativeMcpTool`, `NativeToolRegistration`, `SchemaNormalizer`, `McpToolDefinition`, `Mcp/Mock/*` |
 | `dotnet/Assistant/RealSdk/` | The same C# side with the real MCP SDK — reference file, excluded from the build |
 | `dotnet/Assistant.Tests/` | NUnit tests with a fake port |
 
@@ -55,18 +59,42 @@ port.add<AddWallArgs, AddWallResult>(
      .title = "Add wall",
      .description = "Adds a straight wall to a storey and returns its id.",
      .annotations = {.readOnlyHint = false, .destructiveHint = false,
-                     .idempotentHint = false, .openWorldHint = false},
-     .icons = {},                                    // optional MCP icons
-     .metaJson = std::nullopt},                      // optional "_meta" object
-    [&model](const AddWallArgs& args) -> toolport::ToolResult<AddWallResult> {
+                     .idempotentHint = false, .openWorldHint = false}},
+    [&app](const AddWallArgs& args) -> toolport::ToolResult<AddWallResult> {
+      const auto model = current_model(app);          // the model that is open right now
       if (/* ... */) return toolport::failure("An opening is wider than the wall", "opening_too_wide");
-      return AddWallResult{.id = model.add_wall(/* ... */)};
+      return AddWallResult{.id = model->add_wall(/* ... */)};
     });
 ```
 
-All MCP tool fields are covered: `name`, `title`, `description`, `inputSchema`,
-`outputSchema`, `annotations` (`title`, `readOnlyHint`, `destructiveHint`,
-`idempotentHint`, `openWorldHint`), `icons`, `_meta`.
+A tool definition carries `name`, `title`, `description`, `inputSchema`, `outputSchema`
+and `annotations` (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`,
+`openWorldHint`). A name can be registered only once.
+
+### Tools and the running application
+
+Tools are registered once, but the data they work on changes while the application runs:
+a model is opened, replaced or closed. A tool therefore never keeps a reference to a
+model. It keeps a reference to the `App` object, which lives as long as the process, and
+asks it for the current model on every call:
+
+```cpp
+std::shared_ptr<BuildingModel> current_model(const App& app) {
+  auto model = app.model();                 // whatever is open at this moment
+  if (!model) throw toolport::ToolError("No model is open", "no_model");
+  return model;                             // keeps the model alive during the call
+}
+```
+
+- **Model replaced:** the next call works on the new model; nothing is registered again.
+- **No model open:** the call fails with code `no_model` and a message the model can read.
+- **Model replaced during a call:** the call finishes on the model it started with,
+  because it holds a `shared_ptr` to it.
+
+In your application, `App` is whatever object owns the documents. Pass ids in the tool
+arguments (a wall id, a storey name), never pointers, and resolve them inside the call.
+To run tools on a specific thread (e.g. the UI thread that owns the model), install
+`port.set_dispatcher(...)`.
 
 ### Success and failure
 
@@ -76,7 +104,7 @@ you are wrapping:
 
 ```cpp
 // 1. Return the output or a failure (tools that cannot fail just return Out)
-[](const In& args) -> toolport::ToolResult<Out> { return toolport::failure("No model is open", "model_closed"); }
+[](const In& args) -> toolport::ToolResult<Out> { return toolport::failure("An opening is wider than the wall", "opening_too_wide"); }
 
 // 2. Success flag with output and error as out-parameters
 [](const In& args, Out& out, toolport::ToolFailure& error) -> bool { error = {"No wall with id 'W-9'", "not_found"}; return false; }
@@ -96,13 +124,10 @@ On the way out the error stays structured: `InvokeResult { status, json, error }
 
 ### Dynamic tools
 
-Tools whose shape only exists at runtime (plugins, scripts) use
+Tools whose shape is not known at compile time (plugins, scripts) use
 `port.add_dynamic(info, inputSchemaJson, outputSchemaJson, handler)` with raw JSON; the
 handler returns `ToolResult<std::string>` (result JSON or failure) or throws `ToolError`.
-
-Tools can be added and removed at any time, also from inside a tool. Wrap several
-changes in `auto batch = port.batch_changes();` to send one notification. To run tools
-on a specific thread (e.g. the document thread), install `port.set_dispatcher(...)`.
+They are registered at startup like every other tool.
 
 ## Data flow of one call
 
@@ -111,15 +136,12 @@ client  tools/call {"name":"add_wall","arguments":{...}}
 C#      NativeMcpTool.InvokeAsync        arguments -> JSON text
 C++/CLI ManagedToolPort::Invoke          UTF-16 -> UTF-8
 C++     ToolPort::invoke                 rfl::json::read<AddWallArgs>  (validates)
-        your function                    AddWallArgs -> AddWallResult
+        your function                    looks up the current model, AddWallArgs -> AddWallResult
         rfl::json::write                 -> {"id":"W-004"}
 C++/CLI                                  UTF-8 -> UTF-16, status
 C#      CallToolResult                   content[text] + structuredContent,
                                          or isError + message, code in _meta
 ```
-
-Tool-set changes go the other way: `ToolPort` listener → `ManagedToolPort.ToolsChanged`
-→ `NativeToolSynchronizer.Sync()` → tool collection → `notifications/tools/list_changed`.
 
 ## Build
 
@@ -158,27 +180,31 @@ on .NET Framework) from the config of the *process* exe.
 ## What the demo prints (excerpt)
 
 ```
-=== 5. A tool changes the tool set: C++ -> C++/CLI -> C# (list_changed)
-[C# client] -> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"set_edit_mode","arguments":{"enabled":true}}}
-[C# sync] ToolsChanged received from C++
-[C# server] {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}
-[C# sync] native revision 5: 5 tools (2 added, 0 replaced, 0 removed)
-[C# chat]  ok -> {"editing_enabled":true,"available_tools":["add_wall","count_walls_by_material","delete_wall","get_walls","set_edit_mode"]}
-
-=== 7. Invalid arguments are rejected by the C++ side (validator, unknown field)
+=== 5. Invalid arguments are rejected by the C++ side (validator, unknown field)
 [C# chat]  tool error [invalid_arguments] -> Invalid arguments: Failed to parse field 'length_mm': Value expected to be greater than 0, but got -5.
 [C# chat]  tool error [invalid_arguments] -> Invalid arguments: Value named 'floor' not used.
 
-=== 8. Failures reported by the application: message for the model, code in _meta
+=== 6. Failures reported by the application: message for the model, code in _meta
 [C# chat]  tool error [opening_too_wide] -> An opening is wider than the wall
 [C# chat]  tool error [not_found] -> No wall with id 'W-999'
 [C# chat]  tool error [invalid_storey] -> 'storey' must be a string
+
+=== 7. Dynamic tool (schema and handler defined at runtime in C++)
+[C# chat]  ok -> {"counts":{"Brick":2,"Concrete":1,"Timber":1}}
+
+[app] the user opens another, empty model
+[C# chat]  ok -> {"walls":[]}
+[C# chat]  ok -> {"id":"W-001"}
+[C# chat]  ok -> {"counts":{"Timber":1}}
+
+[app] the user closes the model
+[C# chat]  tool error [no_model] -> No model is open
 ```
 
 ## Switching from the mock to the real MCP SDK
 
 `dotnet/Assistant/RealSdk/SdkNativeMcpTools.cs` contains the complete production version
-(`SdkNativeMcpTool : McpServerTool`, `SdkToolFactory`, `SdkNativeToolSynchronizer` with
+(`SdkNativeMcpTool : McpServerTool`, `SdkToolFactory`, `SdkNativeToolRegistration` with
 `McpServerPrimitiveCollection<McpServerTool>`, `SdkAssistantHost` with an in-process server
 and client over pipes). It is excluded from the build so the repository needs no SDK.
 

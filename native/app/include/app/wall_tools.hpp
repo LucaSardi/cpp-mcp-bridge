@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "app/app.hpp"
 #include "app/building_model.hpp"
 
 namespace app {
@@ -65,19 +66,11 @@ struct DeleteWallResult {
   std::string deleted_id;
 };
 
-// set_edit_mode
-struct SetEditModeArgs {
-  rfl::Description<"true registers the editing tools, false removes them", bool> enabled;
-};
-struct SetEditModeResult {
-  bool editing_enabled;
-  std::vector<std::string> available_tools;
-};
-
-/// Registers all tools of the application on the port.
-/// add_wall and delete_wall only exist while edit mode is on, to show that the
-/// tool set can change at runtime. `model` must outlive `port`.
-void register_wall_tools(toolport::ToolPort& port, BuildingModel& model,
-                         bool editing_enabled = false);
+/// Registers all tools of the application on the port. Call once at startup.
+///
+/// The tools keep a reference to `app`, not to a model: every call works on the model
+/// that is open at that moment and fails with code "no_model" if none is.
+/// `app` must outlive `port`.
+void register_wall_tools(toolport::ToolPort& port, App& app);
 
 }  // namespace app

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -9,26 +8,19 @@ namespace Assistant.Mcp.Mock
 {
     /// <summary>
     /// Minimal stand-in for an MCP server (ModelContextProtocol.Server.McpServer).
-    /// Speaks real MCP JSON-RPC messages for tools/list and tools/call and sends
-    /// notifications/tools/list_changed when the tool collection changes — enough to see
+    /// Speaks real MCP JSON-RPC messages for tools/list and tools/call — enough to see
     /// the complete flow without the SDK. It does not implement the rest of the protocol
-    /// (initialization, capabilities negotiation, paging, resources, prompts, ...).
+    /// (initialization, capabilities negotiation, notifications, paging, resources, prompts, ...).
     /// </summary>
-    public sealed class MockMcpServer : IDisposable
+    public sealed class MockMcpServer
     {
         private readonly MockToolCollection _tools;
-        private readonly TextWriter _log;
 
-        public MockMcpServer(MockToolCollection tools, TextWriter log)
+        public MockMcpServer(MockToolCollection tools)
         {
             if (tools == null) throw new ArgumentNullException(nameof(tools));
             _tools = tools;
-            _log = log ?? TextWriter.Null;
-            _tools.Changed += OnToolsChanged;
         }
-
-        /// <summary>Fired with the serialized JSON-RPC notification (server -> client).</summary>
-        public event Action<string> NotificationSent;
 
         /// <summary>Handles one JSON-RPC request and returns the serialized response.</summary>
         public async Task<string> HandleRequestAsync(string requestJson, CancellationToken cancellationToken)
@@ -119,17 +111,6 @@ namespace Assistant.Mcp.Mock
             return Result(id, result);
         }
 
-        private void OnToolsChanged(object sender, EventArgs e)
-        {
-            var notification = new JsonObject();
-            notification["jsonrpc"] = "2.0";
-            notification["method"] = "notifications/tools/list_changed";
-            string json = notification.ToJsonString(McpJson.Wire);
-            _log.WriteLine("[C# server] " + json);
-
-            var handler = NotificationSent;
-            if (handler != null) handler(json);
-        }
 
         private static string Result(JsonNode id, JsonObject result)
         {
@@ -150,11 +131,6 @@ namespace Assistant.Mcp.Mock
             response["id"] = id;
             response["error"] = error;
             return response.ToJsonString(McpJson.Wire);
-        }
-
-        public void Dispose()
-        {
-            _tools.Changed -= OnToolsChanged;
         }
     }
 }

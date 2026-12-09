@@ -22,7 +22,6 @@ namespace Assistant
         private MockToolCollection _tools;
         private MockMcpServer _server;
         private MockMcpClient _client;
-        private NativeToolSynchronizer _synchronizer;
 
         public AssistantHost(IToolPort port) : this(port, Console.Out)
         {
@@ -44,20 +43,20 @@ namespace Assistant
         {
             if (IsRunning) return;
 
+            // The native tool set is fixed, so it is read once, here.
             _tools = new MockToolCollection();
-            _server = new MockMcpServer(_tools, _log);
+            int registered = NativeToolRegistration.RegisterAll(_port, _tools, _log);
+            _server = new MockMcpServer(_tools);
             _client = new MockMcpClient(_server, _log);
-            _synchronizer = new NativeToolSynchronizer(_port, _tools, _log);
-            _synchronizer.Start();
 
-            _log.WriteLine("[C# host] MCP server started with " + _tools.Count + " native tools");
+            _log.WriteLine("[C# host] MCP server started with " + registered + " native tools");
 
             /*
              * With the real SDK (full version: SdkAssistantHost in RealSdk/SdkNativeMcpTools.cs):
              *
              *   var toolCollection = new McpServerPrimitiveCollection<McpServerTool>();
-             *   _synchronizer = new NativeToolSynchronizer(_port, toolCollection, _log);  // same class, SDK types
-             *   _synchronizer.Start();
+             *   foreach (var descriptor in _port.ListTools())
+             *       toolCollection.TryAdd(new SdkNativeMcpTool(_port, descriptor));
              *
              *   // In-memory transport between the chat assistant (client) and the server.
              *   var clientToServer = new Pipe();
@@ -67,7 +66,7 @@ namespace Assistant
              *       new McpServerOptions
              *       {
              *           ServerInfo = new Implementation { Name = "BuildingApp", Version = "1.0.0" },
-             *           ToolCollection = toolCollection,   // changes => notifications/tools/list_changed
+             *           ToolCollection = toolCollection,
              *       });
              *   _serverTask = _server.RunAsync();
              *
@@ -108,25 +107,14 @@ namespace Assistant
             Section("3. Call a tool: C# -> C++/CLI -> C++ -> back");
             await CallAsync("get_walls", "{\"storeys\":[\"OG1\"]}").ConfigureAwait(false);
 
-            Section("4. Editing tools are not registered yet");
-            await CallAsync("add_wall", "{\"storey\":\"OG1\",\"material\":\"Brick\",\"length_mm\":3000,\"height_mm\":2600,\"openings\":[]}").ConfigureAwait(false);
-
-            Section("5. A tool changes the tool set: C++ -> C++/CLI -> C# (list_changed)");
-            await CallAsync("set_edit_mode", "{\"enabled\":true}").ConfigureAwait(false);
-            if (_client.ToolListIsStale)
-            {
-                JsonArray refreshed = await _client.ListToolsAsync().ConfigureAwait(false);
-                _log.WriteLine("[C# chat]  tools now: " + string.Join(", ", refreshed.OfType<JsonObject>().Select(t => (string)t["name"])));
-            }
-
-            Section("6. Valid call of a new tool");
+            Section("4. A tool that changes the model");
             await CallAsync("add_wall", "{\"storey\":\"OG1\",\"material\":\"Brick\",\"length_mm\":3000,\"height_mm\":2600,\"openings\":[{\"width_mm\":900,\"height_mm\":2100}]}").ConfigureAwait(false);
 
-            Section("7. Invalid arguments are rejected by the C++ side (validator, unknown field)");
+            Section("5. Invalid arguments are rejected by the C++ side (validator, unknown field)");
             await CallAsync("add_wall", "{\"storey\":\"OG1\",\"material\":\"Brick\",\"length_mm\":-5,\"height_mm\":2600,\"openings\":[]}").ConfigureAwait(false);
             await CallAsync("add_wall", "{\"storey\":\"OG1\",\"material\":\"Brick\",\"length_mm\":3000,\"height_mm\":2600,\"openings\":[],\"floor\":\"EG\"}").ConfigureAwait(false);
 
-            Section("8. Failures reported by the application: message for the model, code in _meta");
+            Section("6. Failures reported by the application: message for the model, code in _meta");
             // returned as ToolResult<Out>:
             await CallAsync("add_wall", "{\"storey\":\"OG1\",\"material\":\"Brick\",\"length_mm\":500,\"height_mm\":2600,\"openings\":[{\"width_mm\":900,\"height_mm\":2100}]}").ConfigureAwait(false);
             // success flag + out-parameters:
@@ -134,11 +122,18 @@ namespace Assistant
             // thrown toolport::ToolError:
             await CallAsync("count_walls_by_material", "{\"storey\":5}").ConfigureAwait(false);
 
-            Section("9. Dynamic tool (schema and handler defined at runtime in C++)");
+            Section("7. Dynamic tool (schema and handler defined at runtime in C++)");
             await CallAsync("count_walls_by_material", "{}").ConfigureAwait(false);
+        }
 
-            Section("10. Edit mode off again");
-            await CallAsync("set_edit_mode", "{\"enabled\":false}").ConfigureAwait(false);
+        /// <summary>
+        /// Lets the client call one tool and logs the outcome. Blocking wrapper for the
+        /// C++/CLI bridge, so the native demo can call tools between its own steps.
+        /// </summary>
+        public void CallTool(string name, string argumentsJson)
+        {
+            if (!IsRunning) throw new InvalidOperationException("Call Start() first.");
+            CallAsync(name, argumentsJson).GetAwaiter().GetResult();
         }
 
         private async Task CallAsync(string name, string argumentsJson)
@@ -183,10 +178,7 @@ namespace Assistant
 
         public void Stop()
         {
-            if (_synchronizer != null) _synchronizer.Dispose();
-            if (_client != null) _client.Dispose();
-            if (_server != null) _server.Dispose();
-            _synchronizer = null;
+            if (!IsRunning) return;
             _client = null;
             _server = null;
             _tools = null;

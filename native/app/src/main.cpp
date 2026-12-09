@@ -6,70 +6,48 @@
 
 #include <exception>
 #include <iostream>
+#include <memory>
 
+#include <assistant_bridge/assistant_bridge.h>
 #include <toolport/tool_port.hpp>
 
+#include "app/app.hpp"
 #include "app/building_model.hpp"
 #include "app/wall_tools.hpp"
-
-#if defined(APP_WITH_ASSISTANT_BRIDGE)
-#include <assistant_bridge/assistant_bridge.h>
-#endif
-
-namespace {
-
-#if !defined(APP_WITH_ASSISTANT_BRIDGE)
-// Without the bridge (e.g. on Linux) the same port is exercised directly.
-void run_native_demo(toolport::ToolPort& port) {
-  std::cout << "[app] Bridge not built (it needs MSVC + C++/CLI). Calling the port directly.\n";
-  for (const auto& tool : port.list_tools()) {
-    std::cout << "[app] tool " << tool.info.name << ": " << tool.info.description << "\n";
-  }
-  auto print = [&](const char* name, const char* args) {
-    auto result = port.invoke(name, args);
-    std::cout << "[app] " << name << " " << args << "\n      -> ";
-    if (result.ok()) {
-      std::cout << result.json << "\n";
-    } else {
-      std::cout << "failed [" << result.error.code << "] " << result.error.message << "\n";
-    }
-  };
-  print("get_walls", R"({"storeys":["EG"]})");
-  print("set_edit_mode", R"({"enabled":true})");
-  print("add_wall", R"({"storey":"OG1","material":"Brick","length_mm":3000,"height_mm":2600,"openings":[]})");
-  print("add_wall", R"({"storey":"OG1","material":"Brick","length_mm":-5,"height_mm":2600,"openings":[]})");
-  print("delete_wall", R"({"id":"W-999"})");
-  print("count_walls_by_material", R"({})");
-}
-#endif
-
-}  // namespace
 
 int main() {
   // Unbuffered, so native and managed (Console) output appear in the right order.
   std::cout << std::unitbuf;
 
-  app::BuildingModel model;
+  app::App app;
   toolport::ToolPort port;
 
-  // The application UI can observe tool changes the same way the assistant does.
-  port.subscribe([&port] {
-    std::cout << "[app] tool set changed (revision " << port.revision() << ")\n";
-  });
+  // The tool set is registered once and stays the same for the lifetime of the process.
+  app::register_wall_tools(port, app);
 
-  app::register_wall_tools(port, model);
+  app.open_model(app::BuildingModel::sample());
 
-#if defined(APP_WITH_ASSISTANT_BRIDGE)
   try {
     assistant_bridge::start(port);  // C# reads the tools from the port and registers them
     assistant_bridge::run_demo();   // mocked MCP client calls tools: C# -> C++/CLI -> C++
+
+    // The application moves on while the assistant keeps running. The same tools now
+    // work on whatever model is open at the time of the call.
+    std::cout << "\n[app] the user opens another, empty model\n";
+    app.open_model(std::make_shared<app::BuildingModel>());
+    assistant_bridge::call_tool("get_walls", R"({"storeys":[]})");
+    assistant_bridge::call_tool(
+        "add_wall", R"({"storey":"EG","material":"Timber","length_mm":2500,"height_mm":2600,"openings":[]})");
+    assistant_bridge::call_tool("count_walls_by_material", "{}");
+
+    std::cout << "\n[app] the user closes the model\n";
+    app.close_model();
+    assistant_bridge::call_tool("get_walls", R"({"storeys":[]})");
+
     assistant_bridge::stop();
   } catch (const std::exception& e) {
     std::cerr << "[app] assistant failed: " << e.what() << "\n";
     return 1;
   }
-#else
-  run_native_demo(port);
-#endif
   return 0;
 }

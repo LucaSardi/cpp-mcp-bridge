@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace Assistant.Contracts
@@ -9,7 +8,10 @@ namespace Assistant.Contracts
     /// </summary>
     public interface IToolPort
     {
-        /// <summary>All currently registered tools, sorted by name.</summary>
+        /// <summary>
+        /// All tools of the application, sorted by name. The native side registers them at
+        /// startup; the set does not change afterwards, so the assistant reads it once.
+        /// </summary>
         IReadOnlyList<ToolDescriptor> ListTools();
 
         /// <summary>
@@ -17,15 +19,5 @@ namespace Assistant.Contracts
         /// The C++ side parses and validates it, runs the tool and serializes the result.
         /// </summary>
         ToolCallResult Invoke(string toolName, string argumentsJson);
-
-        /// <summary>Incremented on every change of the tool set.</summary>
-        ulong Revision { get; }
-
-        /// <summary>
-        /// Raised after the tool set changed (tool added, replaced or removed). May be raised
-        /// on any thread, including synchronously inside <see cref="Invoke"/> when a tool
-        /// changes the tool set.
-        /// </summary>
-        event EventHandler ToolsChanged;
     }
 }

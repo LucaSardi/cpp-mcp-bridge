@@ -9,28 +9,12 @@ namespace Assistant.Tests
     internal sealed class FakeToolPort : IToolPort
     {
         private readonly SortedDictionary<string, Entry> _tools = new SortedDictionary<string, Entry>(StringComparer.Ordinal);
-        private ulong _revision;
-
-        public event EventHandler ToolsChanged;
-
-        public ulong Revision => _revision;
 
         public List<KeyValuePair<string, string>> Calls { get; } = new List<KeyValuePair<string, string>>();
 
         public void Add(ToolDescriptor descriptor, Func<string, ToolCallResult> handler)
         {
             _tools[descriptor.Name] = new Entry { Descriptor = descriptor, Handler = handler };
-            _revision++;
-            RaiseChanged();
-        }
-
-        public void Remove(string name)
-        {
-            if (_tools.Remove(name))
-            {
-                _revision++;
-                RaiseChanged();
-            }
         }
 
         public IReadOnlyList<ToolDescriptor> ListTools()
@@ -49,11 +33,6 @@ namespace Assistant.Tests
             return entry.Handler(argumentsJson);
         }
 
-        private void RaiseChanged()
-        {
-            var handler = ToolsChanged;
-            if (handler != null) handler(this, EventArgs.Empty);
-        }
 
         private sealed class Entry
         {
@@ -79,7 +58,7 @@ namespace Assistant.Tests
 
         public static ToolDescriptor Simple(string name, string outputSchema = null, string description = "A tool.")
         {
-            return new ToolDescriptor(name, null, description, null, null, null, ReflectCppFlatSchema, outputSchema);
+            return new ToolDescriptor(name, null, description, null, ReflectCppFlatSchema, outputSchema);
         }
 
         public static ToolCallResult Ok(string json)

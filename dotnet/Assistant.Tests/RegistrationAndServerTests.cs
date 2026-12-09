@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -10,21 +9,23 @@ using NUnit.Framework;
 
 namespace Assistant.Tests
 {
-    public class SynchronizerAndServerTests
+    public class RegistrationAndServerTests
     {
         private sealed class Setup
         {
             public readonly FakeToolPort Port = new FakeToolPort();
             public readonly MockToolCollection Tools = new MockToolCollection();
             public readonly MockMcpServer Server;
-            public readonly NativeToolSynchronizer Sync;
-            public readonly List<string> Notifications = new List<string>();
 
             public Setup()
             {
-                Server = new MockMcpServer(Tools, null);
-                Server.NotificationSent += n => Notifications.Add(n);
-                Sync = new NativeToolSynchronizer(Port, Tools, null);
+                Server = new MockMcpServer(Tools);
+            }
+
+            /// <summary>What the host does at startup: read the native tools once.</summary>
+            public int Register()
+            {
+                return NativeToolRegistration.RegisterAll(Port, Tools, null);
             }
 
             public async Task<JsonObject> Request(string json)
@@ -40,51 +41,15 @@ namespace Assistant.Tests
         }
 
         [Test]
-        public async Task Start_registers_all_native_tools_with_one_notification()
+        public async Task Registers_all_native_tools_sorted_by_name()
         {
             var s = new Setup();
             s.Port.Add(Descriptors.Simple("b"), a => Descriptors.Ok("{}"));
             s.Port.Add(Descriptors.Simple("a"), a => Descriptors.Ok("{}"));
 
-            s.Sync.Start();
+            Assert.That(s.Register(), Is.EqualTo(2));
 
             Assert.That(await s.ListedNames(), Is.EqualTo(new[] { "a", "b" }));
-            Assert.That(s.Notifications, Has.Count.EqualTo(1));
-            Assert.That(s.Notifications[0], Does.Contain("notifications/tools/list_changed"));
-        }
-
-        [Test]
-        public async Task Native_changes_add_replace_and_remove_tools()
-        {
-            var s = new Setup();
-            s.Port.Add(Descriptors.Simple("a"), x => Descriptors.Ok("{}"));
-            s.Sync.Start();
-            s.Notifications.Clear();
-
-            s.Port.Add(Descriptors.Simple("b"), x => Descriptors.Ok("{}"));
-            Assert.That(await s.ListedNames(), Is.EqualTo(new[] { "a", "b" }));
-
-            s.Port.Add(Descriptors.Simple("a", null, "Changed description."), x => Descriptors.Ok("{}"));
-            var listed = (JsonArray)(await s.Request("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"))["result"]["tools"];
-            Assert.That((string)listed[0]["description"], Is.EqualTo("Changed description."));
-
-            s.Port.Remove("b");
-            Assert.That(await s.ListedNames(), Is.EqualTo(new[] { "a" }));
-
-            Assert.That(s.Notifications, Has.Count.EqualTo(3));
-        }
-
-        [Test]
-        public void Unchanged_tools_do_not_cause_notifications()
-        {
-            var s = new Setup();
-            s.Port.Add(Descriptors.Simple("a"), x => Descriptors.Ok("{}"));
-            s.Sync.Start();
-            s.Notifications.Clear();
-
-            s.Sync.Sync();
-
-            Assert.That(s.Notifications, Is.Empty);
         }
 
         [Test]
@@ -92,24 +57,24 @@ namespace Assistant.Tests
         {
             var s = new Setup();
             s.Port.Add(Descriptors.Simple("good"), x => Descriptors.Ok("{}"));
-            s.Port.Add(new ToolDescriptor("broken", null, "d", null, null, null, "{\"$ref\":\"#/$defs/Missing\",\"$defs\":{}}", null),
+            s.Port.Add(new ToolDescriptor("broken", null, "d", null, "{\"$ref\":\"#/$defs/Missing\",\"$defs\":{}}", null),
                 x => Descriptors.Ok("{}"));
 
-            s.Sync.Start();
+            Assert.That(s.Register(), Is.EqualTo(1));
 
             Assert.That(await s.ListedNames(), Is.EqualTo(new[] { "good" }));
         }
 
         [Test]
-        public async Task After_dispose_native_changes_are_ignored()
+        public async Task The_tool_set_is_read_once_later_native_tools_are_not_listed()
         {
             var s = new Setup();
-            s.Sync.Start();
-            s.Sync.Dispose();
+            s.Port.Add(Descriptors.Simple("a"), x => Descriptors.Ok("{}"));
+            s.Register();
 
             s.Port.Add(Descriptors.Simple("late"), x => Descriptors.Ok("{}"));
 
-            Assert.That(await s.ListedNames(), Is.Empty);
+            Assert.That(await s.ListedNames(), Is.EqualTo(new[] { "a" }));
         }
 
         [Test]
@@ -117,7 +82,7 @@ namespace Assistant.Tests
         {
             var s = new Setup();
             s.Port.Add(Descriptors.Simple("echo"), args => Descriptors.Ok(args));
-            s.Sync.Start();
+            s.Register();
 
             var ok = await s.Request("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{\"id\":\"ä\"}}}");
             Assert.That((int)ok["id"], Is.EqualTo(7));
@@ -141,7 +106,7 @@ namespace Assistant.Tests
         {
             var s = new Setup();
             s.Port.Add(Descriptors.Simple("throws"), args => { throw new System.InvalidOperationException("bridge down"); });
-            s.Sync.Start();
+            s.Register();
 
             var result = (await s.Request("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"throws\"}}"))["result"];
             Assert.That((bool)result["isError"], Is.True);
@@ -152,24 +117,6 @@ namespace Assistant.Tests
 
             var noName = await s.Request("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":5}}");
             Assert.That((int)noName["error"]["code"], Is.EqualTo(-32602));
-        }
-
-        [Test]
-        public async Task A_tool_that_changes_the_tool_set_during_its_call_is_handled()
-        {
-            var s = new Setup();
-            s.Port.Add(Descriptors.Simple("enable"), args =>
-            {
-                s.Port.Add(Descriptors.Simple("extra"), x => Descriptors.Ok("{}"));
-                return Descriptors.Ok("{}");
-            });
-            s.Sync.Start();
-            s.Notifications.Clear();
-
-            await s.Request("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"enable\",\"arguments\":{}}}");
-
-            Assert.That(await s.ListedNames(), Is.EqualTo(new[] { "enable", "extra" }));
-            Assert.That(s.Notifications, Has.Count.EqualTo(1));
         }
 
         [Test]

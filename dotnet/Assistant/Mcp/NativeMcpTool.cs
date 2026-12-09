@@ -27,13 +27,10 @@ namespace Assistant.Mcp
             Descriptor = descriptor;
             _protocolTool = McpToolDefinition.FromDescriptor(descriptor);
             _hasOutputSchema = descriptor.OutputSchemaJson != null;
-            Fingerprint = _protocolTool.ToJsonString();
         }
 
         public ToolDescriptor Descriptor { get; }
 
-        /// <summary>Serialized definition; used to detect changed tools when re-syncing.</summary>
-        public string Fingerprint { get; }
 
         public override string Name => Descriptor.Name;
 

@@ -38,49 +38,15 @@ Wall to_contract(const WallData& w) {
   return wall;
 }
 
-void register_editing_tools(toolport::ToolPort& port, BuildingModel& model) {
-  port.add<AddWallArgs, AddWallResult>(
-      {.name = "add_wall",
-       .title = "Add wall",
-       .description = "Adds a straight wall to a storey and returns its id.",
-       .annotations = {.readOnlyHint = false,
-                       .destructiveHint = false,
-                       .idempotentHint = false,  // every call creates another wall
-                       .openWorldHint = false}},
-      // Form 1: ToolResult<Out> - return the output or toolport::failure(message, code).
-      [&model](const AddWallArgs& args) -> toolport::ToolResult<AddWallResult> {
-        WallData wall{.storey = args.storey.value(),
-                      .material = args.material,
-                      .length_mm = args.length_mm.value().value(),
-                      .height_mm = args.height_mm.value().value(),
-                      .openings = {},
-                      .layer = args.layer};
-        for (const auto& o : args.openings.value()) {
-          if (o.width_mm.value().value() >= wall.length_mm) {
-            return toolport::failure("An opening is wider than the wall", "opening_too_wide");
-          }
-          wall.openings.push_back(to_domain(o));
-        }
-        return AddWallResult{.id = model.add_wall(std::move(wall))};
-      });
-
-  port.add<DeleteWallArgs, DeleteWallResult>(
-      {.name = "delete_wall",
-       .title = "Delete wall",
-       .description = "Deletes a wall by id. This cannot be undone.",
-       .annotations = {.readOnlyHint = false,
-                       .destructiveHint = true,
-                       .idempotentHint = true,  // deleting twice leaves the same state
-                       .openWorldHint = false}},
-      // Form 2: success flag, output and error as out-parameters.
-      [&model](const DeleteWallArgs& args, DeleteWallResult& out, toolport::ToolFailure& error) {
-        if (!model.delete_wall(args.id.value())) {
-          error = {.message = "No wall with id '" + args.id.value() + "'", .code = "not_found"};
-          return false;
-        }
-        out.deleted_id = args.id.value();
-        return true;
-      });
+/// The model a tool call works on. Called at the start of every tool function, so the
+/// tool always sees the model that is open now. The caller holds the returned pointer
+/// for the duration of the call, which keeps the model alive if it is replaced meanwhile.
+std::shared_ptr<BuildingModel> current_model(const App& app) {
+  auto model = app.model();
+  if (!model) {
+    throw toolport::ToolError("No model is open", "no_model");
+  }
+  return model;
 }
 
 // A dynamic tool: schema and handler are plain JSON, no C++ contract types.
@@ -103,18 +69,19 @@ constexpr const char* kCountOutputSchema = R"({
 
 }  // namespace
 
-void register_wall_tools(toolport::ToolPort& port, BuildingModel& model, bool editing_enabled) {
+void register_wall_tools(toolport::ToolPort& port, App& app) {
   port.add<GetWallsArgs, GetWallsResult>(
       {.name = "get_walls",
        .title = "Get walls",
        .description = "Lists walls with their openings, optionally filtered by storey and material.",
        .annotations = {.readOnlyHint = true, .idempotentHint = true, .openWorldHint = false}},
       // Tools that cannot fail simply return the output.
-      [&model](const GetWallsArgs& args) {
+      [&app](const GetWallsArgs& args) {
+        const auto model = current_model(app);
         const auto& storeys = args.storeys.value();
         const auto& material = args.material.value();
         GetWallsResult result;
-        for (const auto& w : model.walls()) {
+        for (const auto& w : model->walls()) {
           const bool storey_ok =
               storeys.empty() || std::find(storeys.begin(), storeys.end(), w.storey) != storeys.end();
           const bool material_ok = !material || *material == w.material;
@@ -125,30 +92,49 @@ void register_wall_tools(toolport::ToolPort& port, BuildingModel& model, bool ed
         return result;
       });
 
-  port.add<SetEditModeArgs, SetEditModeResult>(
-      {.name = "set_edit_mode",
-       .title = "Set edit mode",
-       .description = "Enables or disables editing. While disabled, add_wall and delete_wall "
-                      "are not available.",
+  port.add<AddWallArgs, AddWallResult>(
+      {.name = "add_wall",
+       .title = "Add wall",
+       .description = "Adds a straight wall to a storey and returns its id.",
        .annotations = {.readOnlyHint = false,
                        .destructiveHint = false,
-                       .idempotentHint = true,
-                       .openWorldHint = false},
-       .metaJson = R"({"com.example/category":"session"})"},
-      [&port, &model](const SetEditModeArgs& args) {
-        // Changing the tool set from inside a tool is fine: the port holds no lock here.
-        // The batch turns both changes into a single notification.
-        {
-          auto batch = port.batch_changes();
-          if (args.enabled.value()) {
-            register_editing_tools(port, model);
-          } else {
-            port.remove("add_wall");
-            port.remove("delete_wall");
+                       .idempotentHint = false,  // every call creates another wall
+                       .openWorldHint = false}},
+      // Form 1: ToolResult<Out> - return the output or toolport::failure(message, code).
+      [&app](const AddWallArgs& args) -> toolport::ToolResult<AddWallResult> {
+        const auto model = current_model(app);
+        WallData wall{.storey = args.storey.value(),
+                      .material = args.material,
+                      .length_mm = args.length_mm.value().value(),
+                      .height_mm = args.height_mm.value().value(),
+                      .openings = {},
+                      .layer = args.layer};
+        for (const auto& o : args.openings.value()) {
+          if (o.width_mm.value().value() >= wall.length_mm) {
+            return toolport::failure("An opening is wider than the wall", "opening_too_wide");
           }
+          wall.openings.push_back(to_domain(o));
         }
-        return SetEditModeResult{.editing_enabled = args.enabled.value(),
-                                 .available_tools = port.names()};
+        return AddWallResult{.id = model->add_wall(std::move(wall))};
+      });
+
+  port.add<DeleteWallArgs, DeleteWallResult>(
+      {.name = "delete_wall",
+       .title = "Delete wall",
+       .description = "Deletes a wall by id. This cannot be undone.",
+       .annotations = {.readOnlyHint = false,
+                       .destructiveHint = true,
+                       .idempotentHint = true,  // deleting twice leaves the same state
+                       .openWorldHint = false}},
+      // Form 2: success flag, output and error as out-parameters.
+      [&app](const DeleteWallArgs& args, DeleteWallResult& out, toolport::ToolFailure& error) {
+        const auto model = current_model(app);
+        if (!model->delete_wall(args.id.value())) {
+          error = {.message = "No wall with id '" + args.id.value() + "'", .code = "not_found"};
+          return false;
+        }
+        out.deleted_id = args.id.value();
+        return true;
       });
 
   port.add_dynamic(
@@ -157,7 +143,8 @@ void register_wall_tools(toolport::ToolPort& port, BuildingModel& model, bool ed
        .description = "Counts walls per material, optionally on one storey.",
        .annotations = {.readOnlyHint = true, .idempotentHint = true, .openWorldHint = false}},
       kCountInputSchema, kCountOutputSchema,
-      [&model](std::string_view args_json) -> toolport::ToolResult<std::string> {
+      [&app](std::string_view args_json) -> toolport::ToolResult<std::string> {
+        const auto model = current_model(app);
         auto args = rfl::json::read<rfl::Generic>(args_json).value().to_object().value();
         std::optional<std::string> storey;
         if (auto value = args.get("storey")) {
@@ -169,17 +156,13 @@ void register_wall_tools(toolport::ToolPort& port, BuildingModel& model, bool ed
           storey = text.value();
         }
         detail::CountResult result;
-        for (const auto& w : model.walls()) {
+        for (const auto& w : model->walls()) {
           if (!storey || w.storey == *storey) {
             result.counts[rfl::enum_to_string(w.material)] += 1;
           }
         }
         return rfl::json::write(result);
       });
-
-  if (editing_enabled) {
-    register_editing_tools(port, model);
-  }
 }
 
 }  // namespace app

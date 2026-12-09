@@ -29,7 +29,6 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(BridgeIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>APP_WITH_ASSISTANT_BRIDGE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <!-- A native project does not link a C++/CLI project's import library through the project reference. -->
     <Link>

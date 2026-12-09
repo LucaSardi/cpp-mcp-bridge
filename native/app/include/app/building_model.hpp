@@ -2,6 +2,7 @@
 
 // A tiny in-memory "building model" standing in for your real application data.
 
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -28,7 +29,11 @@ struct WallData {
 
 class BuildingModel {
  public:
-  BuildingModel();
+  /// An empty model.
+  BuildingModel() = default;
+
+  /// A model with three walls on two storeys, for the demo and the tests.
+  static std::shared_ptr<BuildingModel> sample();
 
   std::vector<WallData> walls() const;
   std::string add_wall(WallData wall);  // assigns and returns the id

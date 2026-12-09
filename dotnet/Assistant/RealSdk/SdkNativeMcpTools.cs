@@ -13,7 +13,7 @@
 //    1. Assistant.csproj: add
 //         <PackageReference Include="ModelContextProtocol" Version="2.2.0" />
 //       and delete the line <Compile Remove="RealSdk\**" />.
-//    2. Delete Mcp/Mock/*, Mcp/NativeMcpTool.cs, Mcp/NativeToolSynchronizer.cs and
+//    2. Delete Mcp/Mock/*, Mcp/NativeMcpTool.cs, Mcp/NativeToolRegistration.cs and
 //       AssistantHost.cs (they are replaced by the classes below), or keep both and
 //       let the C++/CLI bridge create SdkAssistantHost instead of AssistantHost.
 //    3. SchemaNormalizer, ToolErrorText, McpMeta and the contracts (IToolPort, ToolDescriptor,
@@ -62,14 +62,6 @@ namespace Assistant.RealSdk
                     IdempotentHint = d.Annotations.IdempotentHint,
                     OpenWorldHint = d.Annotations.OpenWorldHint,
                 },
-                Icons = d.Icons.Count == 0 ? null : d.Icons.Select(i => new Icon
-                {
-                    Source = i.Src,
-                    MimeType = i.MimeType,
-                    Sizes = i.Sizes.Count == 0 ? null : i.Sizes.ToList(),
-                    Theme = i.Theme,
-                }).ToList(),
-                Meta = d.MetaJson == null ? null : (JsonObject)JsonNode.Parse(d.MetaJson),
             };
         }
 
@@ -100,11 +92,7 @@ namespace Assistant.RealSdk
             _port = port;
             _tool = SdkToolFactory.ToSdkTool(descriptor);
             _hasOutputSchema = descriptor.OutputSchemaJson != null;
-            Fingerprint = JsonSerializer.Serialize(_tool, McpJsonUtilities.DefaultOptions);
         }
-
-        /// <summary>Serialized definition; used to detect changed tools when re-syncing.</summary>
-        public string Fingerprint { get; }
 
         public override Tool ProtocolTool => _tool;
 
@@ -155,88 +143,34 @@ namespace Assistant.RealSdk
     }
 
     /// <summary>
-    /// Keeps the SDK tool collection in sync with the native port. Every change of the
-    /// collection makes the SDK send notifications/tools/list_changed (stateful transports);
-    /// DeferChangedEvents batches one sync into a single notification.
+    /// Fills the SDK tool collection from the native port. The native tool set is fixed, so
+    /// this runs once when the assistant starts.
     /// </summary>
-    public sealed class SdkNativeToolSynchronizer : IDisposable
+    public static class SdkNativeToolRegistration
     {
-        private readonly IToolPort _port;
-        private readonly McpServerPrimitiveCollection<McpServerTool> _tools;
-        private readonly TextWriter _log;
-        private readonly object _syncGate = new object();
-        private bool _started;
-
-        public SdkNativeToolSynchronizer(IToolPort port, McpServerPrimitiveCollection<McpServerTool> tools, TextWriter log)
+        public static int RegisterAll(IToolPort port, McpServerPrimitiveCollection<McpServerTool> tools, TextWriter log)
         {
             if (port == null) throw new ArgumentNullException(nameof(port));
             if (tools == null) throw new ArgumentNullException(nameof(tools));
-            _port = port;
-            _tools = tools;
-            _log = log ?? TextWriter.Null;
-        }
+            log = log ?? TextWriter.Null;
 
-        public void Start()
-        {
-            if (_started) return;
-            _started = true;
-            _port.ToolsChanged += OnToolsChanged;   // C++ -> C++/CLI -> C#
-            Sync();
-        }
-
-        public void Sync()
-        {
-            lock (_syncGate)
+            int registered = 0;
+            foreach (ToolDescriptor descriptor in port.ListTools())
             {
-                IReadOnlyList<ToolDescriptor> descriptors = _port.ListTools();
-                var existing = _tools.ToArray().OfType<SdkNativeMcpTool>()
-                    .ToDictionary(t => t.ProtocolTool.Name, StringComparer.Ordinal);
-                var seen = new HashSet<string>(StringComparer.Ordinal);
-
-                using (_tools.DeferChangedEvents())
+                SdkNativeMcpTool tool;
+                try
                 {
-                    foreach (var descriptor in descriptors)
-                    {
-                        seen.Add(descriptor.Name);
-
-                        SdkNativeMcpTool tool;
-                        try
-                        {
-                            tool = new SdkNativeMcpTool(_port, descriptor);
-                        }
-                        catch (Exception e)
-                        {
-                            _log.WriteLine("skipping tool '" + descriptor.Name + "': " + e.Message);
-                            continue;
-                        }
-
-                        SdkNativeMcpTool current;
-                        if (existing.TryGetValue(descriptor.Name, out current))
-                        {
-                            if (current.Fingerprint == tool.Fingerprint) continue;
-                            _tools.Remove(current);
-                        }
-                        _tools.TryAdd(tool);
-                    }
-
-                    foreach (var stale in existing.Values.Where(t => !seen.Contains(t.ProtocolTool.Name)))
-                    {
-                        _tools.Remove(stale);
-                    }
+                    tool = new SdkNativeMcpTool(port, descriptor);
                 }
+                catch (Exception e)
+                {
+                    log.WriteLine("skipping tool '" + descriptor.Name + "': " + e.Message);
+                    continue;
+                }
+
+                if (tools.TryAdd(tool)) registered++;
             }
-        }
-
-        private void OnToolsChanged(object sender, EventArgs e)
-        {
-            Sync();
-        }
-
-        public void Dispose()
-        {
-            if (!_started) return;
-            _port.ToolsChanged -= OnToolsChanged;
-            _started = false;
+            return registered;
         }
     }
 
@@ -253,11 +187,9 @@ namespace Assistant.RealSdk
         private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
 
         private McpServerPrimitiveCollection<McpServerTool> _tools;
-        private SdkNativeToolSynchronizer _synchronizer;
         private McpServer _server;
         private Task _serverTask;
         private McpClient _client;
-        private IAsyncDisposable _listChangedRegistration;
 
         public SdkAssistantHost(IToolPort port, TextWriter log)
         {
@@ -277,10 +209,9 @@ namespace Assistant.RealSdk
 
         public async Task StartAsync(CancellationToken cancellationToken)
         {
-            // 1. Tool collection, filled from the native port and kept in sync.
+            // 1. Tool collection, filled once from the native port.
             _tools = new McpServerPrimitiveCollection<McpServerTool>();
-            _synchronizer = new SdkNativeToolSynchronizer(_port, _tools, _log);
-            _synchronizer.Start();
+            SdkNativeToolRegistration.RegisterAll(_port, _tools, _log);
 
             // 2. Server on one end of two in-memory pipes.
             var clientToServer = new Pipe();
@@ -290,7 +221,7 @@ namespace Assistant.RealSdk
                 new McpServerOptions
                 {
                     ServerInfo = new Implementation { Name = "BuildingApp", Version = "1.0.0" },
-                    ToolCollection = _tools,   // non-null => tools capability with listChanged
+                    ToolCollection = _tools,
                 });
             _serverTask = _server.RunAsync(_shutdown.Token);
 
@@ -298,15 +229,6 @@ namespace Assistant.RealSdk
             _client = await McpClient.CreateAsync(
                 new StreamClientTransport(clientToServer.Writer.AsStream(), serverToClient.Reader.AsStream()),
                 null, null, cancellationToken).ConfigureAwait(false);
-
-            _listChangedRegistration = _client.RegisterNotificationHandler(
-                NotificationMethods.ToolListChangedNotification,
-                (notification, ct) =>
-                {
-                    // Re-read the tools and hand them to the LLM on its next turn.
-                    _log.WriteLine("tool list changed");
-                    return default(ValueTask);
-                });
         }
 
         /// <summary>Example of what the chat loop does when the model wants a tool.</summary>
@@ -328,7 +250,7 @@ namespace Assistant.RealSdk
             // C# 7.3 has no 'await using': dispose asynchronously by hand.
             try
             {
-                if (_listChangedRegistration != null) _listChangedRegistration.DisposeAsync().AsTask().GetAwaiter().GetResult();
+
                 if (_client != null) _client.DisposeAsync().AsTask().GetAwaiter().GetResult();
                 _shutdown.Cancel();
                 if (_server != null) _server.DisposeAsync().AsTask().GetAwaiter().GetResult();
@@ -336,12 +258,9 @@ namespace Assistant.RealSdk
             }
             finally
             {
-                if (_synchronizer != null) _synchronizer.Dispose();
-                _listChangedRegistration = null;
                 _client = null;
                 _server = null;
                 _serverTask = null;
-                _synchronizer = null;
             }
         }
 

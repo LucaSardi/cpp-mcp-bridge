@@ -20,28 +20,6 @@ namespace Assistant.Mcp
 
             var annotations = BuildAnnotations(descriptor.Annotations);
             if (annotations != null) tool["annotations"] = annotations;
-
-            if (descriptor.Icons.Count > 0)
-            {
-                var icons = new JsonArray();
-                foreach (var icon in descriptor.Icons)
-                {
-                    var i = new JsonObject();
-                    i["src"] = icon.Src;
-                    if (icon.MimeType != null) i["mimeType"] = icon.MimeType;
-                    if (icon.Sizes.Count > 0)
-                    {
-                        var sizes = new JsonArray();
-                        foreach (var size in icon.Sizes) sizes.Add(size);
-                        i["sizes"] = sizes;
-                    }
-                    if (icon.Theme != null) i["theme"] = icon.Theme;
-                    icons.Add(i);
-                }
-                tool["icons"] = icons;
-            }
-
-            if (descriptor.MetaJson != null) tool["_meta"] = JsonNode.Parse(descriptor.MetaJson);
             return tool;
         }
 

@@ -72,6 +72,22 @@ void run_demo()
     }
 }
 
+void call_tool(const std::string& name, const std::string& args_json)
+{
+    try
+    {
+        if (BridgeState::Host == nullptr)
+        {
+            throw gcnew InvalidOperationException("assistant_bridge::start() was not called");
+        }
+        BridgeState::Host->CallTool(AssistantBridge::FromUtf8(name), AssistantBridge::FromUtf8(args_json));
+    }
+    catch (Exception^ e)
+    {
+        AssistantBridge::RethrowAsNative(e);
+    }
+}
+
 void stop()
 {
     try
@@ -81,11 +97,7 @@ void stop()
             BridgeState::Host->Stop();
             BridgeState::Host = nullptr;
         }
-        if (BridgeState::Port != nullptr)
-        {
-            delete BridgeState::Port;  // Dispose(): unsubscribes from the native port
-            BridgeState::Port = nullptr;
-        }
+        BridgeState::Port = nullptr;
     }
     catch (Exception^ e)
     {

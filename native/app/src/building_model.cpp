@@ -5,19 +5,21 @@
 
 namespace app {
 
-BuildingModel::BuildingModel() {
-  add_wall({.storey = "EG",
-            .material = Material::Brick,
-            .length_mm = 5000,
-            .height_mm = 2750,
-            .openings = {{.width_mm = 900, .height_mm = 2100}},
-            .layer = "Walls_EG"});
-  add_wall({.storey = "EG", .material = Material::Concrete, .length_mm = 8000, .height_mm = 2750});
-  add_wall({.storey = "OG1",
-            .material = Material::Timber,
-            .length_mm = 4200,
-            .height_mm = 2600,
-            .openings = {{.width_mm = 1200, .height_mm = 1400}, {.width_mm = 800, .height_mm = 1400}}});
+std::shared_ptr<BuildingModel> BuildingModel::sample() {
+  auto model = std::make_shared<BuildingModel>();
+  model->add_wall({.storey = "EG",
+                   .material = Material::Brick,
+                   .length_mm = 5000,
+                   .height_mm = 2750,
+                   .openings = {{.width_mm = 900, .height_mm = 2100}},
+                   .layer = "Walls_EG"});
+  model->add_wall({.storey = "EG", .material = Material::Concrete, .length_mm = 8000, .height_mm = 2750});
+  model->add_wall({.storey = "OG1",
+                   .material = Material::Timber,
+                   .length_mm = 4200,
+                   .height_mm = 2600,
+                   .openings = {{.width_mm = 1200, .height_mm = 1400}, {.width_mm = 800, .height_mm = 1400}}});
+  return model;
 }
 
 std::vector<WallData> BuildingModel::walls() const {

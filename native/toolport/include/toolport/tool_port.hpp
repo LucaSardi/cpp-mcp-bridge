@@ -10,13 +10,19 @@
 //
 // This is the only place where JSON text and C++ structs meet. Tool functions only
 // ever see structs.
+//
+// Register every tool at startup, before the port is handed to the assistant. The tool
+// set is fixed from then on. What a tool works on may still change while the
+// application runs: a tool function looks up the objects it needs on every call
+// (see app/app.hpp) instead of keeping references to them.
 
 #include <rfl.hpp>
 #include <rfl/json.hpp>
 
+#include <functional>
 #include <map>
 #include <memory>
-#include <mutex>
+#include <optional>
 #include <shared_mutex>
 #include <stdexcept>
 #include <string>
@@ -96,7 +102,7 @@ class ToolPort final : public IToolPort {
   ToolPort(const ToolPort&) = delete;
   ToolPort& operator=(const ToolPort&) = delete;
 
-  /// Registers (or replaces) a typed tool.
+  /// Registers a typed tool. Throws std::invalid_argument if the name is empty or taken.
   ///   In  - aggregate describing the arguments object
   ///   Out - aggregate describing the result object
   ///   fn  - one of:
@@ -134,14 +140,11 @@ class ToolPort final : public IToolPort {
     put(std::move(entry));
   }
 
-  /// Registers (or replaces) a tool whose schema and handler only exist at runtime.
+  /// Registers a tool whose schema and handler only exist at runtime.
   /// `input_schema_json` must be a JSON Schema object with "type": "object" at the root.
   /// The handler returns the result JSON or toolport::failure(...), or throws ToolError.
   void add_dynamic(ToolInfo info, std::string input_schema_json,
                    std::optional<std::string> output_schema_json, DynamicHandler handler);
-
-  /// Removes a tool; returns false if it did not exist.
-  bool remove(std::string_view name);
 
   bool contains(std::string_view name) const;
   std::vector<std::string> names() const;
@@ -149,33 +152,9 @@ class ToolPort final : public IToolPort {
   /// See Dispatcher. An empty function restores direct execution on the calling thread.
   void set_dispatcher(Dispatcher dispatcher);
 
-  /// Groups several changes into one notification (one tools/list_changed on the MCP side).
-  /// Listeners are notified once when the last active batch ends, if anything changed.
-  ///
-  ///   { auto batch = port.batch_changes(); port.add<...>(...); port.add<...>(...); }
-  class [[nodiscard]] ChangeBatch {
-   public:
-    ChangeBatch(ChangeBatch&& other) noexcept : port_(std::exchange(other.port_, nullptr)) {}
-    ChangeBatch& operator=(ChangeBatch&&) = delete;
-    ChangeBatch(const ChangeBatch&) = delete;
-    ChangeBatch& operator=(const ChangeBatch&) = delete;
-    ~ChangeBatch() {
-      if (port_ != nullptr) port_->end_batch();
-    }
-
-   private:
-    friend class ToolPort;
-    explicit ChangeBatch(ToolPort* port) : port_(port) {}
-    ToolPort* port_;
-  };
-  ChangeBatch batch_changes();
-
   // IToolPort
   std::vector<ToolDescriptor> list_tools() const override;
   InvokeResult invoke(std::string_view tool_name, std::string_view args_json) const override;
-  std::uint64_t revision() const override;
-  SubscriptionId subscribe(std::function<void()> listener) override;
-  void unsubscribe(SubscriptionId id) override;
 
  private:
   struct Entry {
@@ -209,19 +188,10 @@ class ToolPort final : public IToolPort {
   }
 
   void put(std::shared_ptr<Entry> entry);
-  void notify_changed();
-  void end_batch();
 
   mutable std::shared_mutex mutex_;
   std::map<std::string, std::shared_ptr<const Entry>, std::less<>> tools_;
-  std::uint64_t revision_ = 0;
   Dispatcher dispatcher_;
-
-  mutable std::mutex listeners_mutex_;
-  std::map<SubscriptionId, std::function<void()>> listeners_;
-  SubscriptionId next_subscription_ = 1;
-  int open_batches_ = 0;
-  bool changed_in_batch_ = false;
 };
 
 }  // namespace toolport

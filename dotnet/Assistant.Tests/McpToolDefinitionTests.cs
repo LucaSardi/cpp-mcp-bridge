@@ -15,8 +15,6 @@ namespace Assistant.Tests
                 "Delete wall",
                 "Deletes a wall.",
                 new ToolAnnotationsInfo("Delete wall (annotation)", false, true, true, false),
-                new[] { new ToolIconInfo("https://example.com/delete.png", "image/png", new[] { "48x48" }, "light") },
-                "{\"com.example/category\":\"edit\"}",
                 Descriptors.ReflectCppFlatSchema,
                 Descriptors.ReflectCppFlatSchema);
 
@@ -34,14 +32,6 @@ namespace Assistant.Tests
             Assert.That((bool)annotations["destructiveHint"], Is.True);
             Assert.That((bool)annotations["idempotentHint"], Is.True);
             Assert.That((bool)annotations["openWorldHint"], Is.False);
-
-            var icon = (JsonObject)tool["icons"][0];
-            Assert.That((string)icon["src"], Is.EqualTo("https://example.com/delete.png"));
-            Assert.That((string)icon["mimeType"], Is.EqualTo("image/png"));
-            Assert.That((string)icon["sizes"][0], Is.EqualTo("48x48"));
-            Assert.That((string)icon["theme"], Is.EqualTo("light"));
-
-            Assert.That((string)tool["_meta"]["com.example/category"], Is.EqualTo("edit"));
         }
 
         [Test]
@@ -52,15 +42,13 @@ namespace Assistant.Tests
             Assert.That(tool["title"], Is.Null);
             Assert.That(tool["outputSchema"], Is.Null);
             Assert.That(tool["annotations"], Is.Null);
-            Assert.That(tool["icons"], Is.Null);
-            Assert.That(tool["_meta"], Is.Null);
         }
 
         [Test]
         public void Only_set_annotation_hints_are_sent()
         {
             var descriptor = new ToolDescriptor("t", null, "d", new ToolAnnotationsInfo(null, true, null, null, null),
-                null, null, Descriptors.ReflectCppFlatSchema, null);
+                Descriptors.ReflectCppFlatSchema, null);
 
             var annotations = (JsonObject)McpToolDefinition.FromDescriptor(descriptor)["annotations"];
 
