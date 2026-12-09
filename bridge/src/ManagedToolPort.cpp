@@ -132,13 +132,20 @@ ToolCallResult^ ManagedToolPort::Invoke(String^ toolName, String^ argumentsJson)
     try
     {
         toolport::InvokeResult result = _port->invoke(name, args);
-        return gcnew ToolCallResult(static_cast<ToolCallStatus>(static_cast<int>(result.status)), FromUtf8(result.json));
+        if (result.ok())
+        {
+            return ToolCallResult::Success(FromUtf8(result.json));
+        }
+        return ToolCallResult::Failure(static_cast<ToolCallStatus>(static_cast<int>(result.status)),
+                                       FromUtf8(result.error.message), FromUtf8(result.error.code));
     }
     catch (const std::exception& e)
     {
         // invoke() does not throw by contract; this only guards against e.g. std::bad_alloc.
-        String^ message = FromUtf8(e.what())->Replace("\"", "'");
-        return gcnew ToolCallResult(ToolCallStatus::InternalError, String::Concat("{\"error\":\"", message, "\"}"));
+        String^ message = FromUtf8(e.what());
+        return ToolCallResult::Failure(ToolCallStatus::InternalError,
+                                       String::IsNullOrEmpty(message) ? "Native exception" : message,
+                                       ToolErrorCodes::InternalError);
     }
 }
 

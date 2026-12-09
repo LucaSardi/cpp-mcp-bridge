@@ -80,17 +80,21 @@ TEST_CASE("invalid arguments are rejected with a readable message") {
   SECTION("wrong type") {
     auto r = port.invoke("echo", R"({"text":42,"items":[]})");
     CHECK(r.status == InvokeStatus::InvalidArguments);
-    CHECK_THAT(r.json, ContainsSubstring("text"));
+    CHECK(r.error.code == "invalid_arguments");
+    CHECK_THAT(r.error.message, ContainsSubstring("text"));
+    CHECK(r.json.empty());
   }
   SECTION("missing required field") {
     auto r = port.invoke("echo", R"({"items":[]})");
     CHECK(r.status == InvokeStatus::InvalidArguments);
-    CHECK_THAT(r.json, ContainsSubstring("text"));
+    CHECK(r.error.code == "invalid_arguments");
+    CHECK_THAT(r.error.message, ContainsSubstring("text"));
+    CHECK(r.json.empty());
   }
   SECTION("unknown field") {
     auto r = port.invoke("echo", R"({"text":"a","items":[],"colour":"Red"})");
     CHECK(r.status == InvokeStatus::InvalidArguments);
-    CHECK_THAT(r.json, ContainsSubstring("colour"));
+    CHECK_THAT(r.error.message, ContainsSubstring("colour"));
   }
   SECTION("validator in a nested array") {
     auto r = port.invoke("echo", R"({"text":"a","items":[{"count":0}]})");
@@ -160,7 +164,70 @@ TEST_CASE("invalid metaJson is rejected at registration") {
   CHECK_FALSE(port.contains("echo"));
 }
 
-TEST_CASE("tool errors, internal errors and unknown tools") {
+TEST_CASE("failure via ToolResult: message and code") {
+  ToolPort port;
+  struct Args {
+    int id;
+  };
+  struct Result {
+    int id;
+  };
+  port.add<Args, Result>({.name = "find", .description = "x"},
+                         [](const Args& a) -> toolport::ToolResult<Result> {
+                           if (a.id < 0) return toolport::failure("No such id", "not_found");
+                           if (a.id == 0) return toolport::failure("Zero is not allowed");  // no code
+                           return Result{.id = a.id};
+                         });
+
+  auto ok = port.invoke("find", R"({"id":3})");
+  CHECK(ok.ok());
+  CHECK(ok.json == R"({"id":3})");
+  CHECK(ok.error.message.empty());
+
+  auto failed = port.invoke("find", R"({"id":-1})");
+  CHECK(failed.status == InvokeStatus::ToolFailed);
+  CHECK(failed.json.empty());
+  CHECK(failed.error.message == "No such id");
+  CHECK(failed.error.code == "not_found");
+
+  auto no_code = port.invoke("find", R"({"id":0})");
+  CHECK(no_code.error.code == "tool_failed");
+}
+
+TEST_CASE("failure via success flag and out-parameters") {
+  ToolPort port;
+  struct Args {
+    int id;
+  };
+  struct Result {
+    std::string name;
+  };
+  port.add<Args, Result>({.name = "lookup", .description = "x"},
+                         [](const Args& a, Result& out, toolport::ToolFailure& error) {
+                           if (a.id == 1) {
+                             out.name = "one";
+                             return true;
+                           }
+                           if (a.id == 2) {
+                             return false;  // no message given
+                           }
+                           error = {.message = "Unknown id", .code = "not_found"};
+                           return false;
+                         });
+
+  CHECK(port.invoke("lookup", R"({"id":1})").json == R"({"name":"one"})");
+
+  auto failed = port.invoke("lookup", R"({"id":9})");
+  CHECK(failed.status == InvokeStatus::ToolFailed);
+  CHECK(failed.error.message == "Unknown id");
+  CHECK(failed.error.code == "not_found");
+
+  auto silent = port.invoke("lookup", R"({"id":2})");
+  CHECK(silent.error.message == "Tool 'lookup' failed without an error message");
+  CHECK(silent.error.code == "tool_failed");
+}
+
+TEST_CASE("failure via thrown ToolError, other exceptions are internal errors") {
   ToolPort port;
   struct Args {
     int mode;
@@ -170,33 +237,30 @@ TEST_CASE("tool errors, internal errors and unknown tools") {
   };
   port.add<Args, Result>({.name = "fail", .description = "Fails on purpose."},
                          [](const Args& a) -> Result {
-                           if (a.mode == 1) throw toolport::ToolError("No model is open");
-                           if (a.mode == 2) throw std::runtime_error("boom");
+                           if (a.mode == 1) throw toolport::ToolError("No model is open", "model_closed");
+                           if (a.mode == 2) throw toolport::ToolError(R"(Wall "A" not found)");
+                           if (a.mode == 3) throw std::runtime_error("boom");
                            return {.ok = 1};
                          });
 
   auto tool_error = port.invoke("fail", R"({"mode":1})");
-  CHECK(tool_error.status == InvokeStatus::ToolError);
-  CHECK(tool_error.json == R"({"error":"No model is open"})");
+  CHECK(tool_error.status == InvokeStatus::ToolFailed);
+  CHECK(tool_error.error.message == "No model is open");
+  CHECK(tool_error.error.code == "model_closed");
 
-  auto internal = port.invoke("fail", R"({"mode":2})");
+  auto no_code = port.invoke("fail", R"({"mode":2})");
+  CHECK(no_code.error.message == R"(Wall "A" not found)");
+  CHECK(no_code.error.code == "tool_failed");
+
+  auto internal = port.invoke("fail", R"({"mode":3})");
   CHECK(internal.status == InvokeStatus::InternalError);
-  CHECK(internal.json == R"({"error":"boom"})");
+  CHECK(internal.error.message == "boom");
+  CHECK(internal.error.code == "internal_error");
 
   auto unknown = port.invoke("nope", "{}");
   CHECK(unknown.status == InvokeStatus::UnknownTool);
-  CHECK_THAT(unknown.json, ContainsSubstring("nope"));
-}
-
-TEST_CASE("error messages with quotes are valid JSON") {
-  ToolPort port;
-  struct Args {};
-  struct Result {};
-  port.add<Args, Result>({.name = "quote", .description = "x"}, [](const Args&) -> Result {
-    throw toolport::ToolError(R"(Wall "A" not found)");
-  });
-  auto r = port.invoke("quote", "{}");
-  CHECK(r.json == R"({"error":"Wall \"A\" not found"})");
+  CHECK(unknown.error.code == "unknown_tool");
+  CHECK_THAT(unknown.error.message, ContainsSubstring("nope"));
 }
 
 TEST_CASE("empty argument text is treated as an empty object") {
@@ -223,8 +287,15 @@ TEST_CASE("dynamic tool: raw JSON in and out") {
   auto not_object = port.invoke("dyn", "[1]");
   CHECK(not_object.status == InvokeStatus::InvalidArguments);
 
-  auto tools = port.list_tools();
-  CHECK_FALSE(tools[0].outputSchemaJson.has_value());
+  port.add_dynamic({.name = "dyn_fail", .description = "Fails."}, R"({"type":"object"})", std::nullopt,
+                   [](std::string_view) -> toolport::ToolResult<std::string> {
+                     return toolport::failure("Script error", "script_failed");
+                   });
+  auto failed = port.invoke("dyn_fail", "{}");
+  CHECK(failed.status == InvokeStatus::ToolFailed);
+  CHECK(failed.error.code == "script_failed");
+
+  CHECK_FALSE(port.list_tools()[0].outputSchemaJson.has_value());
 
   CHECK_THROWS_AS(port.add_dynamic({.name = "bad", .description = "x"}, "not json", std::nullopt,
                                    [](std::string_view) { return std::string("{}"); }),
@@ -301,9 +372,9 @@ TEST_CASE("dispatcher runs every tool call") {
   ToolPort port;
   add_echo(port);
   std::atomic<int> dispatched{0};
-  port.set_dispatcher([&](const std::function<std::string()>& work) {
+  port.set_dispatcher([&](const std::function<void()>& work) {
     ++dispatched;
-    return work();
+    work();
   });
   port.invoke("echo", R"({"text":"a","items":[]})");
   port.invoke("echo", R"({"text":"a","items":[]})");
@@ -312,7 +383,11 @@ TEST_CASE("dispatcher runs every tool call") {
   // Exceptions thrown by the tool pass through the dispatcher and are still mapped.
   port.add<EchoArgs, EchoResult>({.name = "throws", .description = "x"},
                                  [](const EchoArgs&) -> EchoResult { throw toolport::ToolError("nope"); });
-  CHECK(port.invoke("throws", R"({"text":"a","items":[]})").status == InvokeStatus::ToolError);
+  CHECK(port.invoke("throws", R"({"text":"a","items":[]})").status == InvokeStatus::ToolFailed);
+
+  // A dispatcher that never runs the work is a programming error, reported as internal error.
+  port.set_dispatcher([](const std::function<void()>&) {});
+  CHECK(port.invoke("echo", R"({"text":"a","items":[]})").status == InvokeStatus::InternalError);
 }
 
 TEST_CASE("concurrent invokes and registrations") {

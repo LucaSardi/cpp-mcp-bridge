@@ -60,14 +60,18 @@ TEST_CASE("edit mode adds and removes tools at runtime") {
   auto too_wide = port.invoke(
       "add_wall",
       R"({"storey":"OG1","material":"Brick","length_mm":500,"height_mm":2600,"openings":[{"width_mm":900,"height_mm":2100}]})");
-  CHECK(too_wide.status == InvokeStatus::ToolError);
+  CHECK(too_wide.status == InvokeStatus::ToolFailed);
+  CHECK(too_wide.error.code == "opening_too_wide");
 
   auto negative = port.invoke(
       "add_wall", R"({"storey":"OG1","material":"Brick","length_mm":-1,"height_mm":2600,"openings":[]})");
   CHECK(negative.status == InvokeStatus::InvalidArguments);
 
   CHECK(port.invoke("delete_wall", R"({"id":"W-004"})").status == InvokeStatus::Ok);
-  CHECK(port.invoke("delete_wall", R"({"id":"W-004"})").status == InvokeStatus::ToolError);
+  auto missing = port.invoke("delete_wall", R"({"id":"W-004"})");
+  CHECK(missing.status == InvokeStatus::ToolFailed);
+  CHECK(missing.error.code == "not_found");
+  CHECK(missing.error.message == "No wall with id 'W-004'");
 
   port.invoke("set_edit_mode", R"({"enabled":false})");
   CHECK_FALSE(port.contains("add_wall"));
@@ -83,7 +87,9 @@ TEST_CASE("dynamic count tool") {
         R"({"counts":{"Brick":1,"Concrete":1,"Timber":1}})");
   CHECK(port.invoke("count_walls_by_material", R"({"storey":"EG"})").json ==
         R"({"counts":{"Brick":1,"Concrete":1}})");
-  CHECK(port.invoke("count_walls_by_material", R"({"storey":5})").status == InvokeStatus::ToolError);
+  auto bad = port.invoke("count_walls_by_material", R"({"storey":5})");
+  CHECK(bad.status == InvokeStatus::ToolFailed);
+  CHECK(bad.error.code == "invalid_storey");
 }
 
 TEST_CASE("non-ASCII text survives the round trip (UTF-8)") {

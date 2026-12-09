@@ -1,5 +1,4 @@
 using System;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -71,8 +70,12 @@ namespace Assistant.Mcp
             else
             {
                 // Tool execution errors go back to the model (isError), so it can correct itself.
-                content.Add(TextBlock(ErrorMessage(result)));
+                // The code is for software (client, logs), so it travels in _meta, not in the text.
+                content.Add(TextBlock(ToolErrorText.For(result)));
                 callResult["isError"] = true;
+                var meta = new JsonObject();
+                meta[McpMeta.ErrorCodeKey] = result.ErrorCode;
+                callResult["_meta"] = meta;
             }
             return callResult;
         }
@@ -83,32 +86,6 @@ namespace Assistant.Mcp
             block["type"] = "text";
             block["text"] = text;
             return block;
-        }
-
-        private static string ErrorMessage(ToolCallResult result)
-        {
-            string message = result.Json;
-            try
-            {
-                var body = JsonNode.Parse(result.Json) as JsonObject;
-                JsonNode error;
-                if (body != null && body.TryGetPropertyValue("error", out error) && error is JsonValue)
-                {
-                    message = error.GetValue<string>();
-                }
-            }
-            catch (JsonException)
-            {
-                // Not JSON: pass the text through unchanged.
-            }
-
-            switch (result.Status)
-            {
-                case ToolCallStatus.InvalidArguments: return "Invalid arguments: " + message;
-                case ToolCallStatus.UnknownTool: return "Unknown tool: " + message;
-                case ToolCallStatus.InternalError: return "Internal error: " + message;
-                default: return message;
-            }
         }
     }
 

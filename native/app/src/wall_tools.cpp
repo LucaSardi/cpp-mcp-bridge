@@ -39,7 +39,8 @@ void register_editing_tools(toolport::ToolPort& port, BuildingModel& model) {
                        .destructiveHint = false,
                        .idempotentHint = false,  // every call creates another wall
                        .openWorldHint = false}},
-      [&model](const AddWallArgs& args) {
+      // Form 1: ToolResult<Out> - return the output or toolport::failure(message, code).
+      [&model](const AddWallArgs& args) -> toolport::ToolResult<AddWallResult> {
         WallData wall{.storey = args.storey.value(),
                       .material = args.material,
                       .length_mm = args.length_mm.value().value(),
@@ -48,7 +49,7 @@ void register_editing_tools(toolport::ToolPort& port, BuildingModel& model) {
                       .layer = args.layer};
         for (const auto& o : args.openings.value()) {
           if (o.width_mm.value().value() >= wall.length_mm) {
-            throw toolport::ToolError("An opening is wider than the wall");
+            return toolport::failure("An opening is wider than the wall", "opening_too_wide");
           }
           wall.openings.push_back(to_domain(o));
         }
@@ -63,11 +64,14 @@ void register_editing_tools(toolport::ToolPort& port, BuildingModel& model) {
                        .destructiveHint = true,
                        .idempotentHint = true,  // deleting twice leaves the same state
                        .openWorldHint = false}},
-      [&model](const DeleteWallArgs& args) {
+      // Form 2: success flag, output and error as out-parameters.
+      [&model](const DeleteWallArgs& args, DeleteWallResult& out, toolport::ToolFailure& error) {
         if (!model.delete_wall(args.id.value())) {
-          throw toolport::ToolError("No wall with id '" + args.id.value() + "'");
+          error = {.message = "No wall with id '" + args.id.value() + "'", .code = "not_found"};
+          return false;
         }
-        return DeleteWallResult{.deleted_id = args.id.value()};
+        out.deleted_id = args.id.value();
+        return true;
       });
 }
 
@@ -101,6 +105,7 @@ void register_wall_tools(toolport::ToolPort& port, BuildingModel& model, bool ed
        .title = "Get walls",
        .description = "Lists walls with their openings, optionally filtered by storey and material.",
        .annotations = {.readOnlyHint = true, .idempotentHint = true, .openWorldHint = false}},
+      // Tools that cannot fail simply return the output.
       [&model](const GetWallsArgs& args) {
         const auto& storeys = args.storeys.value();
         const auto& material = args.material.value();
@@ -148,13 +153,14 @@ void register_wall_tools(toolport::ToolPort& port, BuildingModel& model, bool ed
        .description = "Counts walls per material, optionally on one storey.",
        .annotations = {.readOnlyHint = true, .idempotentHint = true, .openWorldHint = false}},
       kCountInputSchema, kCountOutputSchema,
-      [&model](std::string_view args_json) -> std::string {
+      [&model](std::string_view args_json) -> toolport::ToolResult<std::string> {
         auto args = rfl::json::read<rfl::Generic>(args_json).value().to_object().value();
         std::optional<std::string> storey;
         if (auto value = args.get("storey")) {
           auto text = value.value().to_string();
           if (!text) {
-            throw toolport::ToolError("'storey' must be a string");
+            // Form 3: throw - works from any depth of the call stack.
+            throw toolport::ToolError("'storey' must be a string", "invalid_storey");
           }
           storey = text.value();
         }

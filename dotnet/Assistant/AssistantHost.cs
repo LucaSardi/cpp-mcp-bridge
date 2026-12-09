@@ -126,8 +126,13 @@ namespace Assistant
             await CallAsync("add_wall", "{\"storey\":\"OG1\",\"material\":\"Brick\",\"length_mm\":-5,\"height_mm\":2600,\"openings\":[]}").ConfigureAwait(false);
             await CallAsync("add_wall", "{\"storey\":\"OG1\",\"material\":\"Brick\",\"length_mm\":3000,\"height_mm\":2600,\"openings\":[],\"floor\":\"EG\"}").ConfigureAwait(false);
 
-            Section("8. Tool error raised by the application logic");
+            Section("8. Failures reported by the application: message for the model, code in _meta");
+            // returned as ToolResult<Out>:
+            await CallAsync("add_wall", "{\"storey\":\"OG1\",\"material\":\"Brick\",\"length_mm\":500,\"height_mm\":2600,\"openings\":[{\"width_mm\":900,\"height_mm\":2100}]}").ConfigureAwait(false);
+            // success flag + out-parameters:
             await CallAsync("delete_wall", "{\"id\":\"W-999\"}").ConfigureAwait(false);
+            // thrown toolport::ToolError:
+            await CallAsync("count_walls_by_material", "{\"storey\":5}").ConfigureAwait(false);
 
             Section("9. Dynamic tool (schema and handler defined at runtime in C++)");
             await CallAsync("count_walls_by_material", "{}").ConfigureAwait(false);
@@ -151,7 +156,15 @@ namespace Assistant
             var result = (JsonObject)response["result"];
             bool isError = result["isError"] != null && (bool)result["isError"];
             string text = (string)result["content"][0]["text"];
-            _log.WriteLine(isError ? "[C# chat]  tool error -> " + text : "[C# chat]  ok -> " + text);
+            if (isError)
+            {
+                string code = (string)result["_meta"][McpMeta.ErrorCodeKey];
+                _log.WriteLine("[C# chat]  tool error [" + code + "] -> " + text);
+            }
+            else
+            {
+                _log.WriteLine("[C# chat]  ok -> " + text);
+            }
         }
 
         private static string AnnotationSummary(JsonObject annotations)

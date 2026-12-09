@@ -16,7 +16,8 @@
 //    2. Delete Mcp/Mock/*, Mcp/NativeMcpTool.cs, Mcp/NativeToolSynchronizer.cs and
 //       AssistantHost.cs (they are replaced by the classes below), or keep both and
 //       let the C++/CLI bridge create SdkAssistantHost instead of AssistantHost.
-//    3. SchemaNormalizer and the contracts (IToolPort, ToolDescriptor) stay unchanged.
+//    3. SchemaNormalizer, ToolErrorText, McpMeta and the contracts (IToolPort, ToolDescriptor,
+//       ToolCallResult) are shared and stay unchanged.
 // =====================================================================================
 
 using System;
@@ -142,37 +143,14 @@ namespace Assistant.RealSdk
             }
             else
             {
-                // Tool execution error: goes back to the model so it can correct the call.
+                // Tool execution error: the message goes to the model so it can correct the call,
+                // the code goes into _meta for the client and logs.
                 callResult.IsError = true;
-                callResult.Content.Add(new TextContentBlock { Text = ErrorText(result) });
+                callResult.Content.Add(new TextContentBlock { Text = ToolErrorText.For(result) });
+                callResult.Meta = new JsonObject { [McpMeta.ErrorCodeKey] = result.ErrorCode };
             }
 
             return new ValueTask<CallToolResult>(callResult);
-        }
-
-        private static string ErrorText(ToolCallResult result)
-        {
-            string message = result.Json;
-            try
-            {
-                var body = JsonNode.Parse(result.Json) as JsonObject;
-                JsonNode error;
-                if (body != null && body.TryGetPropertyValue("error", out error) && error is JsonValue)
-                {
-                    message = error.GetValue<string>();
-                }
-            }
-            catch (JsonException)
-            {
-            }
-
-            switch (result.Status)
-            {
-                case ToolCallStatus.InvalidArguments: return "Invalid arguments: " + message;
-                case ToolCallStatus.UnknownTool: return "Unknown tool: " + message;
-                case ToolCallStatus.InternalError: return "Internal error: " + message;
-                default: return message;
-            }
         }
     }
 

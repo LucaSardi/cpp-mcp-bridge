@@ -44,7 +44,7 @@ namespace Assistant.Tests
             Entry entry;
             if (!_tools.TryGetValue(toolName, out entry))
             {
-                return new ToolCallResult(ToolCallStatus.UnknownTool, "{\"error\":\"Unknown tool '" + toolName + "'\"}");
+                return ToolCallResult.Failure(ToolCallStatus.UnknownTool, "Unknown tool '" + toolName + "'", ToolErrorCodes.UnknownTool);
             }
             return entry.Handler(argumentsJson);
         }
@@ -84,7 +84,7 @@ namespace Assistant.Tests
 
         public static ToolCallResult Ok(string json)
         {
-            return new ToolCallResult(ToolCallStatus.Ok, json);
+            return ToolCallResult.Success(json);
         }
     }
 }

@@ -27,13 +27,18 @@ void run_native_demo(toolport::ToolPort& port) {
   }
   auto print = [&](const char* name, const char* args) {
     auto result = port.invoke(name, args);
-    std::cout << "[app] " << name << " " << args << "\n      -> status "
-              << static_cast<int>(result.status) << ": " << result.json << "\n";
+    std::cout << "[app] " << name << " " << args << "\n      -> ";
+    if (result.ok()) {
+      std::cout << result.json << "\n";
+    } else {
+      std::cout << "failed [" << result.error.code << "] " << result.error.message << "\n";
+    }
   };
   print("get_walls", R"({"storeys":["EG"]})");
   print("set_edit_mode", R"({"enabled":true})");
   print("add_wall", R"({"storey":"OG1","material":"Brick","length_mm":3000,"height_mm":2600,"openings":[]})");
   print("add_wall", R"({"storey":"OG1","material":"Brick","length_mm":-5,"height_mm":2600,"openings":[]})");
+  print("delete_wall", R"({"id":"W-999"})");
   print("count_walls_by_material", R"({})");
 }
 #endif

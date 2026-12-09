@@ -50,17 +50,34 @@ struct ToolDescriptor {
   std::optional<std::string> outputSchemaJson; ///< JSON Schema of the result object
 };
 
+/// Why a tool call failed.
+struct ToolFailure {
+  std::string message;  ///< what the model reads, e.g. "No wall with id 'W-042'"
+  std::string code;     ///< optional machine-readable code, e.g. "not_found"; empty if not set
+};
+
+/// Error codes set by the port itself.
+namespace error_codes {
+inline constexpr const char* kInvalidArguments = "invalid_arguments";
+inline constexpr const char* kUnknownTool = "unknown_tool";
+inline constexpr const char* kInternalError = "internal_error";
+inline constexpr const char* kToolFailed = "tool_failed";  ///< used when a tool gives no code
+}  // namespace error_codes
+
 enum class InvokeStatus : int {
-  Ok = 0,               ///< json = serialized result
-  InvalidArguments = 1, ///< json = {"error": "..."}; arguments did not match the input type
-  ToolError = 2,        ///< json = {"error": "..."}; the tool reported an error (toolport::ToolError)
-  UnknownTool = 3,      ///< json = {"error": "..."}
-  InternalError = 4,    ///< json = {"error": "..."}; any other exception
+  Ok = 0,               ///< `json` holds the result
+  InvalidArguments = 1, ///< arguments did not match the input type
+  ToolFailed = 2,       ///< the tool reported a failure
+  UnknownTool = 3,      ///< no tool with that name
+  InternalError = 4,    ///< an exception escaped the tool
 };
 
 struct InvokeResult {
   InvokeStatus status = InvokeStatus::Ok;
-  std::string json;
+  std::string json;     ///< serialized result; only set when status == Ok
+  ToolFailure error;    ///< only set when status != Ok; message is never empty
+
+  bool ok() const { return status == InvokeStatus::Ok; }
 };
 
 using SubscriptionId = std::uint64_t;

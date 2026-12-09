@@ -58,8 +58,8 @@ port.add<AddWallArgs, AddWallResult>(
                      .idempotentHint = false, .openWorldHint = false},
      .icons = {},                                    // optional MCP icons
      .metaJson = std::nullopt},                      // optional "_meta" object
-    [&model](const AddWallArgs& args) {
-      if (/* ... */) throw toolport::ToolError("An opening is wider than the wall");  // -> isError for the model
+    [&model](const AddWallArgs& args) -> toolport::ToolResult<AddWallResult> {
+      if (/* ... */) return toolport::failure("An opening is wider than the wall", "opening_too_wide");
       return AddWallResult{.id = model.add_wall(/* ... */)};
     });
 ```
@@ -68,8 +68,37 @@ All MCP tool fields are covered: `name`, `title`, `description`, `inputSchema`,
 `outputSchema`, `annotations` (`title`, `readOnlyHint`, `destructiveHint`,
 `idempotentHint`, `openWorldHint`), `icons`, `_meta`.
 
+### Success and failure
+
+A tool reports failure with a message (what the model reads) and an optional code
+(`toolport::ToolFailure { message, code }`). Three equivalent ways, pick what fits the code
+you are wrapping:
+
+```cpp
+// 1. Return the output or a failure (tools that cannot fail just return Out)
+[](const In& args) -> toolport::ToolResult<Out> { return toolport::failure("No model is open", "model_closed"); }
+
+// 2. Success flag with output and error as out-parameters
+[](const In& args, Out& out, toolport::ToolFailure& error) -> bool { error = {"No wall with id 'W-9'", "not_found"}; return false; }
+
+// 3. Throw from any depth of the call stack
+throw toolport::ToolError("'storey' must be a string", "invalid_storey");
+```
+
+Any other exception becomes an `internal_error`. The port sets its own codes for
+`invalid_arguments`, `unknown_tool` and `internal_error`, and `tool_failed` when a tool
+gives no code. A failure never carries output, and its message is never empty.
+
+On the way out the error stays structured: `InvokeResult { status, json, error }` in C++,
+`ToolCallResult { Status, Json, ErrorMessage, ErrorCode }` in C#. The MCP result gets
+`isError: true`, the message as text for the model, and the code in
+`_meta["com.example/errorCode"]` (key in `McpMeta`; use your organization's domain).
+
+### Dynamic tools
+
 Tools whose shape only exists at runtime (plugins, scripts) use
-`port.add_dynamic(info, inputSchemaJson, outputSchemaJson, handler)` with raw JSON.
+`port.add_dynamic(info, inputSchemaJson, outputSchemaJson, handler)` with raw JSON; the
+handler returns `ToolResult<std::string>` (result JSON or failure) or throws `ToolError`.
 
 Tools can be added and removed at any time, also from inside a tool. Wrap several
 changes in `auto batch = port.batch_changes();` to send one notification. To run tools
@@ -85,7 +114,8 @@ C++     ToolPort::invoke                 rfl::json::read<AddWallArgs>  (validate
         your function                    AddWallArgs -> AddWallResult
         rfl::json::write                 -> {"id":"W-004"}
 C++/CLI                                  UTF-8 -> UTF-16, status
-C#      CallToolResult                   content[text] + structuredContent, or isError
+C#      CallToolResult                   content[text] + structuredContent,
+                                         or isError + message, code in _meta
 ```
 
 Tool-set changes go the other way: `ToolPort` listener → `ManagedToolPort.ToolsChanged`
@@ -133,8 +163,13 @@ dotnet test dotnet/Assistant.sln -f net8.0
 [C# chat]  ok -> {"editing_enabled":true,"available_tools":["add_wall","count_walls_by_material","delete_wall","get_walls","set_edit_mode"]}
 
 === 7. Invalid arguments are rejected by the C++ side (validator, unknown field)
-[C# chat]  tool error -> Invalid arguments: Failed to parse field 'length_mm': Value expected to be greater than 0, but got -5.
-[C# chat]  tool error -> Invalid arguments: Value named 'floor' not used.
+[C# chat]  tool error [invalid_arguments] -> Invalid arguments: Failed to parse field 'length_mm': Value expected to be greater than 0, but got -5.
+[C# chat]  tool error [invalid_arguments] -> Invalid arguments: Value named 'floor' not used.
+
+=== 8. Failures reported by the application: message for the model, code in _meta
+[C# chat]  tool error [opening_too_wide] -> An opening is wider than the wall
+[C# chat]  tool error [not_found] -> No wall with id 'W-999'
+[C# chat]  tool error [invalid_storey] -> 'storey' must be a string
 ```
 
 ## Switching from the mock to the real MCP SDK

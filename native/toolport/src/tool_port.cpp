@@ -7,16 +7,6 @@ namespace toolport {
 
 namespace detail {
 
-namespace {
-struct ErrorBody {
-  std::string error;
-};
-}  // namespace
-
-std::string error_json(std::string_view message) {
-  return rfl::json::write(ErrorBody{.error = std::string(message)});
-}
-
 void require_json_object(const std::string& json, const std::string& what) {
   auto parsed = rfl::json::read<rfl::Generic>(json);
   if (!parsed) {
@@ -25,6 +15,20 @@ void require_json_object(const std::string& json, const std::string& what) {
   if (!parsed.value().to_object()) {
     throw std::invalid_argument(what + " must be a JSON object");
   }
+}
+
+InvokeResult to_invoke_result(ToolResult<std::string> result, const std::string& tool_name) {
+  if (result) {
+    return {InvokeStatus::Ok, std::move(result).value(), {}};
+  }
+  ToolFailure error = result.failure();
+  if (error.message.empty()) {
+    error.message = "Tool '" + tool_name + "' failed without an error message";
+  }
+  if (error.code.empty()) {
+    error.code = error_codes::kToolFailed;
+  }
+  return {InvokeStatus::ToolFailed, {}, std::move(error)};
 }
 
 }  // namespace detail
@@ -44,16 +48,20 @@ void ToolPort::add_dynamic(ToolInfo info, std::string input_schema_json,
   entry->descriptor.info = std::move(info);
   entry->descriptor.inputSchemaJson = std::move(input_schema_json);
   entry->descriptor.outputSchemaJson = std::move(output_schema_json);
-  entry->run = [handler = std::move(handler)](std::string_view args_json,
-                                              const Dispatcher& dispatch) -> InvokeResult {
+  entry->run = [handler = std::move(handler), name = entry->descriptor.info.name](
+                   std::string_view args_json, const Dispatcher& dispatch) -> InvokeResult {
     // Dynamic tools get raw JSON; at least guarantee it is an object.
     auto parsed = rfl::json::read<rfl::Generic>(args_json);
     if (!parsed || !parsed.value().to_object()) {
-      return {InvokeStatus::InvalidArguments,
-              detail::error_json("Arguments must be a JSON object")};
+      return {InvokeStatus::InvalidArguments, {},
+              ToolFailure{"Arguments must be a JSON object", error_codes::kInvalidArguments}};
     }
-    std::string result = dispatch([&]() -> std::string { return handler(args_json); });
-    return {InvokeStatus::Ok, std::move(result)};
+    std::optional<InvokeResult> result;
+    dispatch([&] { result = detail::to_invoke_result(handler(args_json), name); });
+    if (!result) {
+      throw std::logic_error("Dispatcher did not run the tool");
+    }
+    return std::move(*result);
   };
   put(std::move(entry));
 }
@@ -126,25 +134,26 @@ InvokeResult ToolPort::invoke(std::string_view tool_name, std::string_view args_
     std::shared_lock lock(mutex_);
     auto it = tools_.find(tool_name);
     if (it == tools_.end()) {
-      return {InvokeStatus::UnknownTool,
-              detail::error_json("Unknown tool '" + std::string(tool_name) + "'")};
+      return {InvokeStatus::UnknownTool, {},
+              ToolFailure{"Unknown tool '" + std::string(tool_name) + "'", error_codes::kUnknownTool}};
     }
     entry = it->second;  // keeps the tool alive even if it is removed meanwhile
     dispatcher = dispatcher_;
   }
   // No lock is held from here on, so tools may add or remove tools.
   if (!dispatcher) {
-    dispatcher = [](const std::function<std::string()>& work) { return work(); };
+    dispatcher = [](const std::function<void()>& work) { work(); };
   }
 
   try {
     return entry->run(args_json.empty() ? std::string_view("{}") : args_json, dispatcher);
   } catch (const ToolError& e) {
-    return {InvokeStatus::ToolError, detail::error_json(e.what())};
+    return detail::to_invoke_result(ToolFailure{e.what(), e.code()}, std::string(tool_name));
   } catch (const std::exception& e) {
-    return {InvokeStatus::InternalError, detail::error_json(e.what())};
+    return {InvokeStatus::InternalError, {}, ToolFailure{e.what(), error_codes::kInternalError}};
   } catch (...) {
-    return {InvokeStatus::InternalError, detail::error_json("Unknown exception")};
+    return {InvokeStatus::InternalError, {},
+            ToolFailure{"Unknown exception", error_codes::kInternalError}};
   }
 }
 
