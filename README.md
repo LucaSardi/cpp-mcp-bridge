@@ -29,7 +29,7 @@ Everything stays in one process; schemas and metadata are passed in memory, neve
 | `native/app/` | The application: domain model, tool contracts (`wall_tools.hpp`), `main.cpp` |
 | `native/tests/` | Catch2 tests for port and tools |
 | `bridge/` | C++/CLI: `assistant_bridge.h` (native API for the app), `ManagedToolPort` (implements the C# `IToolPort`), UTF-8 marshaling |
-| `dotnet/Assistant.Contracts/` | `IToolPort`, `ToolDescriptor`, … — the contract between bridge and C# |
+| `dotnet/Assistant/Contracts/` | `IToolPort`, `ToolDescriptor`, … — the contract between bridge and C# (namespace `Assistant.Contracts`, part of `Assistant.dll`) |
 | `dotnet/Assistant/` | MCP side: `NativeMcpTool`, `NativeToolSynchronizer`, `SchemaNormalizer`, `McpToolDefinition`, `Mcp/Mock/*` |
 | `dotnet/Assistant/RealSdk/` | The same C# side with the real MCP SDK — reference file, excluded from the build |
 | `dotnet/Assistant.Tests/` | NUnit tests with a fake port |
@@ -125,8 +125,29 @@ Tool-set changes go the other way: `ToolPort` listener → `ManagedToolPort.Tool
 
 ### Windows (everything)
 
-Requirements: Visual Studio 2022 17.6+ with *Desktop development with C++* and the
-*C++/CLI support* component, .NET SDK 8, CMake 3.24+.
+Requirements: Visual Studio 2022 17.6+ or 2026 with *Desktop development with C++*, the
+*C++/CLI support* component and *.NET desktop development*; Git on `PATH`.
+
+Open `BuildingApp.sln` and press F5. The solution builds the C# assistant, the C++/CLI
+bridge and the native app in the right order and starts `BuildingApp`; no CMake step.
+The first build downloads reflect-cpp and Catch2 into `build\deps` (`vs\fetch_deps.ps1`).
+Output goes to `build\vs\<Configuration>\`; run `native_tests.exe` there for the native
+tests, and use Test Explorer for the NUnit tests.
+
+From a Developer PowerShell:
+
+```bat
+msbuild BuildingApp.sln -restore -m -p:Configuration=Release -p:Platform=x64
+build\vs\Release\native_tests.exe
+build\vs\Release\BuildingApp.exe
+```
+
+The project files live in `vs/`. When you add a source file, add it to the matching
+`.vcxproj` and to `CMakeLists.txt`.
+
+### Windows (CMake)
+
+The CMake build used on Linux/macOS also works on Windows and needs CMake 3.24+.
 
 ```bat
 dotnet build dotnet\Assistant.sln -c Release
@@ -137,12 +158,13 @@ ctest --test-dir build -C Release
 build\Release\BuildingApp.exe
 ```
 
-reflect-cpp v0.27.1 is patched while it is downloaded (`cmake/patch_reflectcpp.cmake`):
+reflect-cpp v0.27.1 is patched while it is downloaded (`cmake/patch_reflectcpp.cmake`,
+and the same edit in `vs/fetch_deps.ps1`):
 MSVC 14.5x (Visual Studio 2026) rejects one of its type aliases with error C3539. The
 patch is equivalent for every compiler; drop it once reflect-cpp ships a fix.
 
-The C# build must come first: the bridge references `Assistant.dll` and
-`Assistant.Contracts.dll` from `dotnet/Assistant/bin/Release/net48`
+The C# build must come first: the bridge references `Assistant.dll`
+from `dotnet/Assistant/bin/Release/net48`
 (override with `-DASSISTANT_DOTNET_OUTPUT=...`). The post-build step copies the
 managed assemblies next to `BuildingApp.exe` and turns `Assistant.dll.config` into
 `BuildingApp.exe.config`, because the CLR reads binding redirects (needed for the

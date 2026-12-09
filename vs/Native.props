@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared build settings for the C++ projects. Imported after Microsoft.Cpp.props. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..'))</RepoRoot>
+    <!-- Third-party sources, downloaded by fetch_deps.ps1 (see reflectcpp.vcxproj). -->
+    <DepsDir>$(RepoRoot)build\deps\</DepsDir>
+    <ReflectCppDir>$(DepsDir)reflect-cpp\</ReflectCppDir>
+    <Catch2Dir>$(DepsDir)Catch2\</Catch2Dir>
+    <!-- Everything lands in one folder, so BuildingApp.exe finds the bridge and the managed assemblies. -->
+    <OutDir>$(RepoRoot)build\vs\$(Configuration)\</OutDir>
+    <IntDir>$(RepoRoot)build\vs\obj\$(ProjectName)\$(Configuration)\</IntDir>
+    <!-- Output of the C# assistant for .NET Framework 4.8. -->
+    <AssistantDotnetOutput>$(RepoRoot)dotnet\Assistant\bin\$(Configuration)\net48\</AssistantDotnetOutput>
+    <ReflectCppIncludes>$(ReflectCppDir)include;$(ReflectCppDir)include\rfl\thirdparty</ReflectCppIncludes>
+    <ToolportIncludes>$(RepoRoot)native\toolport\include</ToolportIncludes>
+    <AppIncludes>$(RepoRoot)native\app\include</AppIncludes>
+    <BridgeIncludes>$(RepoRoot)bridge\include</BridgeIncludes>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <!-- /utf-8: source and execution character set UTF-8; /Zc:__cplusplus for reflect-cpp. -->
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)' != 'Debug'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{C95E3A82-6B4D-4FAC-B8E5-3F7D9A2C1B05}</ProjectGuid>
+    <RootNamespace>BuildingApp</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="Native.Config.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="Native.props" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(ReflectCppIncludes);$(BridgeIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>APP_WITH_ASSISTANT_BRIDGE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <!-- A native project does not link a C++/CLI project's import library through the project reference. -->
+    <Link>
+      <AdditionalLibraryDirectories>$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>AssistantBridge.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\native\app\src\main.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="app_core.vcxproj">
+      <Project>{3A7E4C2D-9B18-4D6F-B2C3-7D1F5E8A6B03}</Project>
+    </ProjectReference>
+    <ProjectReference Include="toolport.vcxproj">
+      <Project>{0D9C1B6A-7E24-4F3B-8A11-5B6E9C3D2F02}</Project>
+    </ProjectReference>
+    <ProjectReference Include="reflectcpp.vcxproj">
+      <Project>{6F0B5A0E-3C1D-4B7A-9E55-1C8D2A7B4F01}</Project>
+    </ProjectReference>
+    <ProjectReference Include="AssistantBridge.vcxproj">
+      <Project>{B48D2F71-5A3C-4E9B-A7D4-2E6C8F1B9A04}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <!--
+    Puts the managed assemblies (and their NuGet dependencies) next to the exe.
+    Assistant.dll.config carries the binding redirects; the CLR reads them from
+    <exe>.config, so it becomes BuildingApp.exe.config.
+  -->
+  <Target Name="CopyAssistantAssemblies" AfterTargets="Build">
+    <ItemGroup>
+      <AssistantOutput Include="$(AssistantDotnetOutput)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(AssistantOutput)" DestinationFiles="@(AssistantOutput->'$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy Condition="Exists('$(AssistantDotnetOutput)Assistant.dll.config')" SourceFiles="$(AssistantDotnetOutput)Assistant.dll.config" DestinationFiles="$(OutDir)BuildingApp.exe.config" SkipUnchangedFiles="true" />
+  </Target>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

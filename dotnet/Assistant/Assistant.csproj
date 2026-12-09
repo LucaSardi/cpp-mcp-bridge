@@ -13,10 +13,6 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\Assistant.Contracts\Assistant.Contracts.csproj" />
-  </ItemGroup>
-
   <!-- System.Text.Json is part of .NET 8; on .NET Framework it comes from NuGet. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <PackageReference Include="System.Text.Json" Version="8.0.5" />

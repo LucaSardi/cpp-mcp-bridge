@@ -65,7 +65,7 @@ endif()
 if(BUILDINGAPP_WITH_BRIDGE)
   # Build the C# side first:  dotnet build dotnet/Assistant -c Release
   set(ASSISTANT_DOTNET_OUTPUT "${CMAKE_SOURCE_DIR}/dotnet/Assistant/bin/Release/net48"
-      CACHE PATH "Folder containing Assistant.dll and Assistant.Contracts.dll (net48)")
+      CACHE PATH "Folder containing Assistant.dll (net48)")
   if(NOT EXISTS "${ASSISTANT_DOTNET_OUTPUT}/Assistant.dll")
     message(FATAL_ERROR
       "Assistant.dll not found in ${ASSISTANT_DOTNET_OUTPUT}. "
@@ -84,8 +84,7 @@ if(BUILDINGAPP_WITH_BRIDGE)
     COMMON_LANGUAGE_RUNTIME ""                 # /clr (.NET Framework); CMake also sets /EHa and drops /RTC1
     DOTNET_TARGET_FRAMEWORK_VERSION "v4.8"
     VS_DOTNET_REFERENCES "System;System.Core"
-    VS_DOTNET_REFERENCE_Assistant "${ASSISTANT_DOTNET_OUTPUT}/Assistant.dll"
-    VS_DOTNET_REFERENCE_Assistant.Contracts "${ASSISTANT_DOTNET_OUTPUT}/Assistant.Contracts.dll")
+    VS_DOTNET_REFERENCE_Assistant "${ASSISTANT_DOTNET_OUTPUT}/Assistant.dll")
 endif()
 
 # ---------------------------------------------------------------------------

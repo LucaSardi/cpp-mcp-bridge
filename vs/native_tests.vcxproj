@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{DA6F4B93-7C5E-40BD-89F6-4A8E1B3D2C06}</ProjectGuid>
+    <RootNamespace>native_tests</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="Native.Config.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="Native.props" />
+  <!-- Catch2 from its single-file distribution; catch2_shim maps the <catch2/...> includes onto it. -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(ReflectCppIncludes);$(MSBuildThisFileDirectory)catch2_shim;$(Catch2Dir)extras;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\native\tests\tool_port_tests.cpp" />
+    <ClCompile Include="..\native\tests\wall_tools_tests.cpp" />
+    <ClCompile Include="$(Catch2Dir)extras\catch_amalgamated.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="app_core.vcxproj">
+      <Project>{3A7E4C2D-9B18-4D6F-B2C3-7D1F5E8A6B03}</Project>
+    </ProjectReference>
+    <ProjectReference Include="toolport.vcxproj">
+      <Project>{0D9C1B6A-7E24-4F3B-8A11-5B6E9C3D2F02}</Project>
+    </ProjectReference>
+    <ProjectReference Include="reflectcpp.vcxproj">
+      <Project>{6F0B5A0E-3C1D-4B7A-9E55-1C8D2A7B4F01}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
