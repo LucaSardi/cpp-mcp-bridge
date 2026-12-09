@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
+using System.Threading.Tasks;
 using Assistant.Contracts;
 using Assistant.Mcp;
 using Assistant.Mcp.Mock;
@@ -172,7 +173,7 @@ namespace Assistant.Tests
         }
 
         [Fact]
-        public void Host_start_and_stop()
+        public async Task Host_start_and_stop()
         {
             var port = new FakeToolPort();
             port.Add(Descriptors.Simple("a"), x => Descriptors.Ok("{}"));
@@ -180,7 +181,7 @@ namespace Assistant.Tests
 
             host.Start();
             Assert.True(host.IsRunning);
-            var tools = host.Client.ListToolsAsync().GetAwaiter().GetResult();
+            var tools = await host.Client.ListToolsAsync();
             Assert.Single(tools);
 
             host.Stop();
