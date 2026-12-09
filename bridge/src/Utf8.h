@@ -27,8 +27,9 @@ inline System::String^ FromUtf8(const std::string& s)
     {
         return System::String::Empty;
     }
-    return gcnew System::String(reinterpret_cast<signed char*>(const_cast<char*>(s.data())), 0,
-                                static_cast<int>(s.size()), System::Text::Encoding::UTF8);
+    // String(SByte*, int, int, Encoding): MSVC maps SByte* to char* (char is signed there).
+    return gcnew System::String(const_cast<char*>(s.data()), 0, static_cast<int>(s.size()),
+                                System::Text::Encoding::UTF8);
 }
 
 inline System::String^ FromUtf8(const char* s)

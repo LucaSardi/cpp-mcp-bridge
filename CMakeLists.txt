@@ -26,7 +26,11 @@ FetchContent_Declare(
   reflectcpp
   GIT_REPOSITORY https://github.com/getml/reflect-cpp.git
   GIT_TAG v0.27.1
-  GIT_SHALLOW TRUE)
+  GIT_SHALLOW TRUE
+  # MSVC 14.5x workaround, see cmake/patch_reflectcpp.cmake
+  PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch_reflectcpp.cmake
+  # no automatic update of the patched checkout; change GIT_TAG and reconfigure to upgrade
+  UPDATE_DISCONNECTED TRUE)
 FetchContent_MakeAvailable(reflectcpp)
 
 # ---------------------------------------------------------------------------

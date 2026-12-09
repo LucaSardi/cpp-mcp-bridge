@@ -143,9 +143,11 @@ ToolCallResult^ ManagedToolPort::Invoke(String^ toolName, String^ argumentsJson)
     {
         // invoke() does not throw by contract; this only guards against e.g. std::bad_alloc.
         String^ message = FromUtf8(e.what());
-        return ToolCallResult::Failure(ToolCallStatus::InternalError,
-                                       String::IsNullOrEmpty(message) ? "Native exception" : message,
-                                       ToolErrorCodes::InternalError);
+        if (String::IsNullOrEmpty(message))
+        {
+            message = "Native exception";
+        }
+        return ToolCallResult::Failure(ToolCallStatus::InternalError, message, ToolErrorCodes::InternalError);
     }
 }
 

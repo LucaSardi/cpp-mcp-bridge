@@ -5,6 +5,14 @@
 
 namespace app {
 
+namespace detail {
+// Output of count_walls_by_material. Not in the anonymous namespace: reflect-cpp needs
+// types with linkage.
+struct CountResult {
+  std::map<std::string, int> counts;
+};
+}  // namespace detail
+
 namespace {
 
 Opening to_contract(const OpeningData& o) {
@@ -93,10 +101,6 @@ constexpr const char* kCountOutputSchema = R"({
   "required": ["counts"]
 })";
 
-struct CountResult {
-  std::map<std::string, int> counts;
-};
-
 }  // namespace
 
 void register_wall_tools(toolport::ToolPort& port, BuildingModel& model, bool editing_enabled) {
@@ -164,7 +168,7 @@ void register_wall_tools(toolport::ToolPort& port, BuildingModel& model, bool ed
           }
           storey = text.value();
         }
-        CountResult result;
+        detail::CountResult result;
         for (const auto& w : model.walls()) {
           if (!storey || w.storey == *storey) {
             result.counts[rfl::enum_to_string(w.material)] += 1;

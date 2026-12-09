@@ -137,6 +137,10 @@ ctest --test-dir build -C Release
 build\Release\BuildingApp.exe
 ```
 
+reflect-cpp v0.27.1 is patched while it is downloaded (`cmake/patch_reflectcpp.cmake`):
+MSVC 14.5x (Visual Studio 2026) rejects one of its type aliases with error C3539. The
+patch is equivalent for every compiler; drop it once reflect-cpp ships a fix.
+
 The C# build must come first: the bridge references `Assistant.dll` and
 `Assistant.Contracts.dll` from `dotnet/Assistant/bin/Release/net48`
 (override with `-DASSISTANT_DOTNET_OUTPUT=...`). The post-build step copies the

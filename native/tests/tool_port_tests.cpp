@@ -13,7 +13,9 @@ using Catch::Matchers::ContainsSubstring;
 using toolport::InvokeStatus;
 using toolport::ToolPort;
 
-namespace {
+// Named namespace on purpose: reflect-cpp needs types with linkage (clang rejects
+// types from an anonymous namespace in its field-counting trick).
+namespace tool_port_tests {
 
 enum class Color { Red, Green };
 
@@ -33,6 +35,31 @@ struct EchoResult {
   int total;
 };
 
+// Contract types used by single tests. Not local classes: reflect-cpp reads field
+// names via compiler intrinsics, which not every compiler supports for local classes.
+struct IdArgs {
+  int id;
+};
+struct IdResult {
+  int id;
+};
+struct NameResult {
+  std::string name;
+};
+struct ModeArgs {
+  int mode;
+};
+struct OkResult {
+  int ok;
+};
+struct NoArgs {};
+struct CountResult {
+  int n;
+};
+struct NamesResult {
+  std::vector<std::string> names;
+};
+
 EchoResult echo(const EchoArgs& args) {
   int total = 0;
   for (const auto& item : args.items) {
@@ -50,7 +77,9 @@ void add_echo(ToolPort& port) {
       echo);
 }
 
-}  // namespace
+}  // namespace tool_port_tests
+
+using namespace tool_port_tests;
 
 TEST_CASE("typed tool: JSON text -> struct -> struct -> JSON text") {
   ToolPort port;
@@ -166,17 +195,11 @@ TEST_CASE("invalid metaJson is rejected at registration") {
 
 TEST_CASE("failure via ToolResult: message and code") {
   ToolPort port;
-  struct Args {
-    int id;
-  };
-  struct Result {
-    int id;
-  };
-  port.add<Args, Result>({.name = "find", .description = "x"},
-                         [](const Args& a) -> toolport::ToolResult<Result> {
+  port.add<IdArgs, IdResult>({.name = "find", .description = "x"},
+                         [](const IdArgs& a) -> toolport::ToolResult<IdResult> {
                            if (a.id < 0) return toolport::failure("No such id", "not_found");
                            if (a.id == 0) return toolport::failure("Zero is not allowed");  // no code
-                           return Result{.id = a.id};
+                           return IdResult{.id = a.id};
                          });
 
   auto ok = port.invoke("find", R"({"id":3})");
@@ -196,14 +219,8 @@ TEST_CASE("failure via ToolResult: message and code") {
 
 TEST_CASE("failure via success flag and out-parameters") {
   ToolPort port;
-  struct Args {
-    int id;
-  };
-  struct Result {
-    std::string name;
-  };
-  port.add<Args, Result>({.name = "lookup", .description = "x"},
-                         [](const Args& a, Result& out, toolport::ToolFailure& error) {
+  port.add<IdArgs, NameResult>({.name = "lookup", .description = "x"},
+                         [](const IdArgs& a, NameResult& out, toolport::ToolFailure& error) {
                            if (a.id == 1) {
                              out.name = "one";
                              return true;
@@ -229,14 +246,8 @@ TEST_CASE("failure via success flag and out-parameters") {
 
 TEST_CASE("failure via thrown ToolError, other exceptions are internal errors") {
   ToolPort port;
-  struct Args {
-    int mode;
-  };
-  struct Result {
-    int ok;
-  };
-  port.add<Args, Result>({.name = "fail", .description = "Fails on purpose."},
-                         [](const Args& a) -> Result {
+  port.add<ModeArgs, OkResult>({.name = "fail", .description = "Fails on purpose."},
+                         [](const ModeArgs& a) -> OkResult {
                            if (a.mode == 1) throw toolport::ToolError("No model is open", "model_closed");
                            if (a.mode == 2) throw toolport::ToolError(R"(Wall "A" not found)");
                            if (a.mode == 3) throw std::runtime_error("boom");
@@ -265,12 +276,8 @@ TEST_CASE("failure via thrown ToolError, other exceptions are internal errors") 
 
 TEST_CASE("empty argument text is treated as an empty object") {
   ToolPort port;
-  struct Args {};
-  struct Result {
-    int n;
-  };
-  port.add<Args, Result>({.name = "noargs", .description = "x"},
-                         [](const Args&) { return Result{.n = 7}; });
+  port.add<NoArgs, CountResult>({.name = "noargs", .description = "x"},
+                         [](const NoArgs&) { return CountResult{.n = 7}; });
   CHECK(port.invoke("noargs", "").json == R"({"n":7})");
 }
 
@@ -346,14 +353,10 @@ TEST_CASE("batched changes notify once, nested batches at the end of the outermo
 
 TEST_CASE("a tool may change the tool set while it runs (no deadlock)") {
   ToolPort port;
-  struct Args {};
-  struct Result {
-    std::vector<std::string> names;
-  };
-  port.add<Args, Result>({.name = "spawn", .description = "Adds a tool."}, [&port](const Args&) {
+  port.add<NoArgs, NamesResult>({.name = "spawn", .description = "Adds a tool."}, [&port](const NoArgs&) {
     add_echo(port);
     port.remove("spawn");
-    return Result{.names = port.names()};
+    return NamesResult{.names = port.names()};
   });
 
   int notifications = 0;
