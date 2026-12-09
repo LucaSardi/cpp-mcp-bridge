@@ -96,10 +96,10 @@ namespace Assistant.Tests
             Assert.That(failed.IsSuccess, Is.False);
             Assert.That(failed.Json, Is.Null);
 
-            Assert.Throws<ArgumentException>(() => ToolCallResult.Failure(ToolCallStatus.Ok, "x", "y"));
-            Assert.Throws<ArgumentException>(() => ToolCallResult.Failure(ToolCallStatus.ToolFailed, "", "y"));
-            Assert.Throws<ArgumentException>(() => ToolCallResult.Failure(ToolCallStatus.ToolFailed, "x", null));
-            Assert.Throws<ArgumentNullException>(() => ToolCallResult.Success(null));
+            Assert.Throws<ArgumentException>((Action)(() => ToolCallResult.Failure(ToolCallStatus.Ok, "x", "y")));
+            Assert.Throws<ArgumentException>((Action)(() => ToolCallResult.Failure(ToolCallStatus.ToolFailed, "", "y")));
+            Assert.Throws<ArgumentException>((Action)(() => ToolCallResult.Failure(ToolCallStatus.ToolFailed, "x", null)));
+            Assert.Throws<ArgumentNullException>((Action)(() => ToolCallResult.Success(null)));
         }
     }
 }

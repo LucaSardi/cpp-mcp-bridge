@@ -61,9 +61,9 @@ namespace Assistant.Tests
         [Test]
         public void Rejects_non_object_schemas_and_missing_definitions()
         {
-            Assert.Throws<ArgumentException>(() => SchemaNormalizer.Normalize("[1,2]"));
-            Assert.Throws<ArgumentException>(() => SchemaNormalizer.Normalize(""));
-            Assert.Throws<InvalidOperationException>(() => SchemaNormalizer.Normalize("{\"$ref\":\"#/$defs/Missing\",\"$defs\":{}}"));
+            Assert.Throws<ArgumentException>((Action)(() => SchemaNormalizer.Normalize("[1,2]")));
+            Assert.Throws<ArgumentException>((Action)(() => SchemaNormalizer.Normalize("")));
+            Assert.Throws<InvalidOperationException>((Action)(() => SchemaNormalizer.Normalize("{\"$ref\":\"#/$defs/Missing\",\"$defs\":{}}")));
         }
     }
 }
