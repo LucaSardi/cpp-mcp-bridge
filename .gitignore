@@ -1,8 +1,5 @@
-# CMake / native
+# Native build output and downloaded third-party sources
 build/
-out/
-cmake-build-*/
-CMakeUserPresets.json
 
 # .NET
 bin/

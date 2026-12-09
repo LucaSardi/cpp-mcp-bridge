@@ -123,13 +123,13 @@ Tool-set changes go the other way: `ToolPort` listener → `ManagedToolPort.Tool
 
 ## Build
 
-### Windows (everything)
+The project builds on Windows only, with Visual Studio.
 
 Requirements: Visual Studio 2022 17.6+ or 2026 with *Desktop development with C++*, the
 *C++/CLI support* component and *.NET desktop development*; Git on `PATH`.
 
 Open `BuildingApp.sln` and press F5. The solution builds the C# assistant, the C++/CLI
-bridge and the native app in the right order and starts `BuildingApp`; no CMake step.
+bridge and the native app in the right order and starts `BuildingApp`.
 The first build downloads reflect-cpp and Catch2 into `build\deps` (`vs\fetch_deps.ps1`).
 Output goes to `build\vs\<Configuration>\`; run `native_tests.exe` there for the native
 tests, and use Test Explorer for the NUnit tests.
@@ -143,40 +143,17 @@ build\vs\Release\BuildingApp.exe
 ```
 
 The project files live in `vs/`. When you add a source file, add it to the matching
-`.vcxproj` and to `CMakeLists.txt`.
+`.vcxproj`.
 
-### Windows (CMake)
+reflect-cpp v0.27.1 is patched while it is downloaded (`vs/fetch_deps.ps1`): MSVC 14.5x
+(Visual Studio 2026) rejects one of its type aliases with error C3539. Drop the patch
+once reflect-cpp ships a fix.
 
-The CMake build used on Linux/macOS also works on Windows and needs CMake 3.24+.
-
-```bat
-dotnet build dotnet\Assistant.sln -c Release
-dotnet test  dotnet\Assistant.sln -c Release
-cmake -S . -B build -A x64
-cmake --build build --config Release
-ctest --test-dir build -C Release
-build\Release\BuildingApp.exe
-```
-
-reflect-cpp v0.27.1 is patched while it is downloaded (`cmake/patch_reflectcpp.cmake`,
-and the same edit in `vs/fetch_deps.ps1`):
-MSVC 14.5x (Visual Studio 2026) rejects one of its type aliases with error C3539. The
-patch is equivalent for every compiler; drop it once reflect-cpp ships a fix.
-
-The C# build must come first: the bridge references `Assistant.dll`
-from `dotnet/Assistant/bin/Release/net48`
-(override with `-DASSISTANT_DOTNET_OUTPUT=...`). The post-build step copies the
-managed assemblies next to `BuildingApp.exe` and turns `Assistant.dll.config` into
-`BuildingApp.exe.config`, because the CLR reads binding redirects (needed for the
-System.Text.Json dependencies on .NET Framework) from the config of the *process* exe.
-
-### Linux / macOS (without the bridge)
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
-ctest --test-dir build && ./build/BuildingApp      # calls the port directly
-dotnet test dotnet/Assistant.sln -f net8.0
-```
+The bridge references `Assistant.dll` from `dotnet/Assistant/bin/<Configuration>/net48`.
+After the build, the `BuildingApp` project copies the managed assemblies next to
+`BuildingApp.exe` and turns `Assistant.dll.config` into `BuildingApp.exe.config`,
+because the CLR reads binding redirects (needed for the System.Text.Json dependencies
+on .NET Framework) from the config of the *process* exe.
 
 ## What the demo prints (excerpt)
 
@@ -217,14 +194,14 @@ compiled with the VS 2022 / .NET SDK compiler, even at `LangVersion 7.3`; there 
 
 ## Verification status
 
-- Native port, app and tests: built and run with GCC 13 (C++20).
-- C# projects and tests: built with `LangVersion 7.3` (warnings as errors) for net8.0;
-  the C# assistant was run end to end against the real C++ port through a temporary
-  P/Invoke stand-in for the bridge.
-- **The C++/CLI bridge and the net48 targets have not been compiled yet.** They need
-  MSVC on Windows; the `windows` job in `.github/workflows/ci.yml` builds them and runs
-  `BuildingApp.exe` end to end. The workflow only runs when started by hand
-  (GitHub → Actions → CI → *Run workflow*).
+- Built with Visual Studio 2026 (MSVC 14.52), Debug and Release, x64: native port, app,
+  C++/CLI bridge and the C# projects (`LangVersion 7.3`, warnings as errors, net48 and
+  net8.0).
+- `BuildingApp.exe` runs end to end (C++ → C++/CLI → C# and back); the native Catch2
+  tests and the NUnit tests pass.
+- `.github/workflows/ci.yml` does the same build and runs on GitHub. It only runs when
+  started by hand (GitHub → Actions → CI → *Run workflow*) and has not been run since it
+  was switched to MSBuild.
 
 ## License
 

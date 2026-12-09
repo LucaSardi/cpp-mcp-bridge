@@ -1,5 +1,5 @@
 # Downloads the native third-party sources for the Visual Studio solution (BuildingApp.sln):
-# reflect-cpp and Catch2, at the same versions CMakeLists.txt uses, into build\deps.
+# reflect-cpp and Catch2, at the versions pinned below, into build\deps.
 # Run automatically by vs\reflectcpp.vcxproj before compiling; does nothing when up to date.
 # Needs git on PATH.
 param(
@@ -29,9 +29,10 @@ function Get-Source([string]$name, [string]$url, [string]$tag) {
   if ($LASTEXITCODE -ne 0) { throw "fetch_deps: git clone of $name failed (exit code $LASTEXITCODE)." }
 }
 
-# Same edit as cmake/patch_reflectcpp.cmake: MSVC 14.5x (Visual Studio 2026) rejects
-# decltype() of a function template specialization whose 'auto' return type has not been
-# deduced yet (error C3539). decltype() of a call expression means the same thing.
+# Workaround for MSVC 14.5x (Visual Studio 2026): it rejects decltype() of a function
+# template specialization whose 'auto' return type has not been deduced yet (error C3539
+# in rfl/view_t.hpp). decltype() of a call expression forces the deduction and means the
+# same thing. Drop the edits below once reflect-cpp ships a fix.
 function Edit-Source([string]$path, [string]$old, [string]$new) {
   $old = $old.Replace("`r`n", "`n")
   $new = $new.Replace("`r`n", "`n")

@@ -15,47 +15,16 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Build C# (net48 + net8.0)
-        run: dotnet build dotnet/Assistant.sln -c Release
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build everything (C#, C++/CLI bridge, native app and tests)
+        run: msbuild BuildingApp.sln -restore -m -p:Configuration=Release -p:Platform=x64
 
       - name: Test C# (net48 + net8.0)
-        run: dotnet test dotnet/Assistant.sln -c Release --no-build
-
-      - name: Configure CMake (Visual Studio generator, x64)
-        run: cmake -S . -B build -A x64
-
-      - name: Build native app and C++/CLI bridge
-        run: cmake --build build --config Release --parallel
+        run: dotnet test dotnet/Assistant.sln -c Release
 
       - name: Native tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: build/vs/Release/native_tests.exe
 
       - name: Run BuildingApp (C++ -> C++/CLI -> C# and back)
-        run: build/Release/BuildingApp.exe
-
-  # Everything except the C++/CLI bridge, which needs MSVC.
-  linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
-
-      - name: Configure CMake
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build
-        run: cmake --build build --parallel
-
-      - name: Native tests
-        run: ctest --test-dir build --output-on-failure
-
-      - name: Run BuildingApp (direct port demo, no bridge)
-        run: build/BuildingApp
-
-      - name: Build and test C# (net48 via reference assemblies + net8.0)
-        run: |
-          dotnet build dotnet/Assistant.sln -c Release
-          dotnet test dotnet/Assistant.sln -c Release --no-build -f net8.0
+        run: build/vs/Release/BuildingApp.exe

@@ -1,7 +1,7 @@
 # Third-party notices
 
 This repository does not vendor third-party source code. The components below are
-downloaded at build time (CMake `FetchContent`, NuGet). Their full license texts are in
+downloaded at build time (`vs/fetch_deps.ps1`, NuGet). Their full license texts are in
 [`licenses/`](licenses/). When you distribute binaries built from this repository, ship
 the notices of every component that ends up in them (marked "shipped" below).
 
@@ -9,7 +9,7 @@ the notices of every component that ends up in them (marked "shipped" below).
 
 | Component | Version | Used by | License | Text |
 |---|---|---|---|---|
-| [reflect-cpp](https://github.com/getml/reflect-cpp) | v0.27.1, two headers patched at build time for MSVC (`cmake/patch_reflectcpp.cmake`) | `toolport` (JSON, JSON Schema, reflection) | MIT | [licenses/reflect-cpp.txt](licenses/reflect-cpp.txt) |
+| [reflect-cpp](https://github.com/getml/reflect-cpp) | v0.27.1, two headers patched at build time for MSVC (`vs/fetch_deps.ps1`) | `toolport` (JSON, JSON Schema, reflection) | MIT | [licenses/reflect-cpp.txt](licenses/reflect-cpp.txt) |
 | [yyjson](https://github.com/ibireme/yyjson) | bundled with reflect-cpp | JSON parser inside reflect-cpp | MIT | [licenses/yyjson.txt](licenses/yyjson.txt) |
 | [enchantum](https://github.com/ZXShady/enchantum) | bundled with reflect-cpp | enum <-> string inside reflect-cpp | MIT | [licenses/enchantum.txt](licenses/enchantum.txt) |
 | [compile-time-regular-expressions (CTRE)](https://github.com/hanickadot/compile-time-regular-expressions) | bundled with reflect-cpp | regex validators inside reflect-cpp (only compiled in when `rfl::PatternValidator` is used) | Apache-2.0 WITH LLVM-exception | [licenses/ctre.txt](licenses/ctre.txt) |
