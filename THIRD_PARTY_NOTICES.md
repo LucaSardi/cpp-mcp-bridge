@@ -9,7 +9,7 @@ the notices of every component that ends up in them (marked "shipped" below).
 
 | Component | Version | Used by | License | Text |
 |---|---|---|---|---|
-| [reflect-cpp](https://github.com/getml/reflect-cpp) | v0.27.1, two headers patched at build time for MSVC (`vs/fetch_deps.ps1`) | `toolport` (JSON, JSON Schema, reflection) | MIT | [licenses/reflect-cpp.txt](licenses/reflect-cpp.txt) |
+| [reflect-cpp](https://github.com/getml/reflect-cpp) | main branch at commit `aaa991b` (2026-11-29, after v0.27.1), unmodified; pinned in `vs/fetch_deps.ps1` | `toolport` (JSON, JSON Schema, reflection) | MIT | [licenses/reflect-cpp.txt](licenses/reflect-cpp.txt) |
 | [yyjson](https://github.com/ibireme/yyjson) | bundled with reflect-cpp | JSON parser inside reflect-cpp | MIT | [licenses/yyjson.txt](licenses/yyjson.txt) |
 | [enchantum](https://github.com/ZXShady/enchantum) | bundled with reflect-cpp | enum <-> string inside reflect-cpp | MIT | [licenses/enchantum.txt](licenses/enchantum.txt) |
 | [compile-time-regular-expressions (CTRE)](https://github.com/hanickadot/compile-time-regular-expressions) | bundled with reflect-cpp | regex validators inside reflect-cpp (only compiled in when `rfl::PatternValidator` is used) | Apache-2.0 WITH LLVM-exception | [licenses/ctre.txt](licenses/ctre.txt) |

@@ -242,9 +242,11 @@ build\vs\Release\BuildingApp.exe
 The project files live in `vs/`. When you add a source file, add it to the matching
 `.vcxproj`.
 
-reflect-cpp v0.27.1 is patched while it is downloaded (`vs/fetch_deps.ps1`): MSVC 14.5x
-(Visual Studio 2026) rejects one of its type aliases with error C3539. Drop the patch
-once reflect-cpp ships a fix.
+reflect-cpp is used as downloaded, without patches. It is pinned to a commit on its
+main branch (`vs/fetch_deps.ps1`), not to a release: the newest release, v0.27.1, does
+not compile with MSVC 14.5x (Visual Studio 2026, error C3539), and the fix is on main
+but not released yet. Switch the pin to the release tag once one contains it. With the
+Visual Studio 2022 toolset (MSVC 14.4x) v0.27.1 compiles as it is.
 
 The bridge references `Assistant.dll` from `dotnet/Assistant/bin/<Configuration>/net48`.
 After the build, the `BuildingApp` project copies the managed assemblies next to

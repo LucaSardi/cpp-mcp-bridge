@@ -21,6 +21,12 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <LanguageStandard>stdcpp20</LanguageStandard>
+      <!--
+        reflect-cpp includes <expected> whenever the header exists. In C++20 mode MSVC's
+        <expected> has no content and only prints warning STL4038, which no option turns
+        off. Defining its include guard skips the header. Remove this when moving to C++23.
+      -->
+      <PreprocessorDefinitions>_EXPECTED_;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <WarningLevel>Level3</WarningLevel>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <!-- Headers found through ExternalIncludePath (third-party code): no warnings, no code analysis. -->
