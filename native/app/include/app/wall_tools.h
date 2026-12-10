@@ -16,16 +16,16 @@
 //   rfl::Pattern<regex, name>             "pattern"; checked when parsing
 //   std::optional<T>                      not in "required"
 //   enum class                            "enum": [...]
-// room_tools.hpp shows more: enum value descriptions, defaults, list sizes, ranges.
+// room_tools.h shows more: enum value descriptions, defaults, list sizes, ranges.
 
-#include <toolport/tool_port.hpp>
+#include <toolport/tool_port.h>
 
 #include <optional>
 #include <string>
 #include <vector>
 
-#include "app/app.hpp"
-#include "app/building_model.hpp"
+#include "app/app.h"
+#include "app/building_model.h"
 
 namespace app {
 

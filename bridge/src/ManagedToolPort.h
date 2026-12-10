@@ -6,7 +6,7 @@
 //
 // Compiled with /clr. Only includes the lightweight native interface header.
 
-#include <toolport/port_interface.hpp>
+#include <toolport/port_interface.h>
 
 namespace AssistantBridge {
 

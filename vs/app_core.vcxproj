@@ -38,11 +38,11 @@
     <ClCompile Include="..\native\app\src\wall_tools.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\native\app\include\app\app.hpp" />
-    <ClInclude Include="..\native\app\include\app\building_model.hpp" />
-    <ClInclude Include="..\native\app\include\app\current_model.hpp" />
-    <ClInclude Include="..\native\app\include\app\room_tools.hpp" />
-    <ClInclude Include="..\native\app\include\app\wall_tools.hpp" />
+    <ClInclude Include="..\native\app\include\app\app.h" />
+    <ClInclude Include="..\native\app\include\app\building_model.h" />
+    <ClInclude Include="..\native\app\include\app\current_model.h" />
+    <ClInclude Include="..\native\app\include\app\room_tools.h" />
+    <ClInclude Include="..\native\app\include\app\wall_tools.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="toolport.vcxproj">

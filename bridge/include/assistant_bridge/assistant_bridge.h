@@ -8,7 +8,7 @@
 
 #include <string>
 
-#include <toolport/port_interface.hpp>
+#include <toolport/port_interface.h>
 
 #if defined(ASSISTANT_BRIDGE_EXPORTS)
 #  define ASSISTANT_BRIDGE_API __declspec(dllexport)

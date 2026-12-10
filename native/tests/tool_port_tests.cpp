@@ -7,7 +7,7 @@
 #include <thread>
 #include <vector>
 
-#include <toolport/tool_port.hpp>
+#include <toolport/tool_port.h>
 
 using Catch::Matchers::ContainsSubstring;
 using toolport::InvokeStatus;

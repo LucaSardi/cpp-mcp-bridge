@@ -4,10 +4,10 @@
 
 #include <memory>
 
-#include <toolport/tool_port.hpp>
+#include <toolport/tool_port.h>
 
-#include "app/app.hpp"
-#include "app/building_model.hpp"
+#include "app/app.h"
+#include "app/building_model.h"
 
 namespace app {
 

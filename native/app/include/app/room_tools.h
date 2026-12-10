@@ -8,7 +8,7 @@
 // struct, optional groups, enums inside lists.
 //
 // Every property of an argument type has a description (a test enforces it); result
-// types need none. Beyond what wall_tools.hpp uses, the argument types here show:
+// types need none. Beyond what wall_tools.h uses, the argument types here show:
 //   rfl::config::enum_descriptions<E>          a description per enum value:
 //                                              "oneOf": [{"const", "description"}, ...]
 //   rfl::DefaultVal<T> field = value           optional, with "default" in the schema;
@@ -19,16 +19,16 @@
 // All validators are checked when the arguments are parsed, so the tool function never
 // sees a value that violates them.
 
-#include <toolport/tool_port.hpp>
+#include <toolport/tool_port.h>
 
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "app/app.hpp"
-#include "app/building_model.hpp"
-#include "app/wall_tools.hpp"  // WallId
+#include "app/app.h"
+#include "app/building_model.h"
+#include "app/wall_tools.h"  // WallId
 
 /// Descriptions of the enum values. Worth it where the names alone leave room for
 /// doubt; the model then sees what each value means instead of guessing. Must be

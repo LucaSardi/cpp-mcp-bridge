@@ -35,8 +35,8 @@
     <ClCompile Include="..\native\toolport\src\tool_port.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\native\toolport\include\toolport\port_interface.hpp" />
-    <ClInclude Include="..\native\toolport\include\toolport\tool_port.hpp" />
+    <ClInclude Include="..\native\toolport\include\toolport\port_interface.h" />
+    <ClInclude Include="..\native\toolport\include\toolport\tool_port.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="reflectcpp.vcxproj">

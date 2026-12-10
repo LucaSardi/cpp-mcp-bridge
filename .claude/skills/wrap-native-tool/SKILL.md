@@ -29,7 +29,7 @@ code to wrap does not exist, say so and ask.
 2. **Settle the tool with the user if it is not given:** name (`verb_noun`), read or
    write, single or batch, what it returns. One short question, then go on.
 3. **Pick the home.** An existing tool set of the same topic, or a new one copied from
-   `templates/thing_tools.hpp` and `templates/thing_tools.cpp` (replace `Thing` /
+   `templates/thing_tools.h` and `templates/thing_tools.cpp` (replace `Thing` /
    `thing`). A class when the tools share state or helpers; a free register function
    with lambdas when they do not.
 4. **Write the argument struct** (PLAYBOOK step 2). Every property gets an
@@ -41,7 +41,7 @@ code to wrap does not exist, say so and ask.
 7. **Register** (step 5) with honest annotations.
 8. **Write tests** from `templates/thing_tools_tests.cpp` (step 6), and register a new
    tool set in `native/tests/contract_tests.cpp`.
-9. **Wire up:** `.hpp`/`.cpp` into `vs/app_core.vcxproj`, tests into
+9. **Wire up:** `.h`/`.cpp` into `vs/app_core.vcxproj`, tests into
    `vs/native_tests.vcxproj`, the register call into `native/app/src/main.cpp`.
 10. **Build and run** Debug: the solution, `native_tests.exe`, `BuildingApp.exe`. 0 warnings.
 11. **Go through the review checklist** at the end of the playbook and report against it.

@@ -9,12 +9,12 @@
 #include <memory>
 
 #include <assistant_bridge/assistant_bridge.h>
-#include <toolport/tool_port.hpp>
+#include <toolport/tool_port.h>
 
-#include "app/app.hpp"
-#include "app/building_model.hpp"
-#include "app/room_tools.hpp"
-#include "app/wall_tools.hpp"
+#include "app/app.h"
+#include "app/building_model.h"
+#include "app/room_tools.h"
+#include "app/wall_tools.h"
 
 int main() {
   // Unbuffered, so native and managed (Console) output appear in the right order.

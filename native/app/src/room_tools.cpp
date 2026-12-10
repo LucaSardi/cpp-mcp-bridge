@@ -1,11 +1,11 @@
-#include "app/room_tools.hpp"
+#include "app/room_tools.h"
 
 #include <cmath>
 #include <functional>
 #include <map>
 #include <set>
 
-#include "app/current_model.hpp"
+#include "app/current_model.h"
 
 namespace app {
 

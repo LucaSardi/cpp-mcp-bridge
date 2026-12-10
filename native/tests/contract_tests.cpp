@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "app/app.hpp"
-#include "app/room_tools.hpp"
-#include "app/wall_tools.hpp"
+#include "app/app.h"
+#include "app/room_tools.h"
+#include "app/wall_tools.h"
 
 namespace {
 

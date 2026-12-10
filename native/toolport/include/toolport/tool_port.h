@@ -14,7 +14,7 @@
 // Register every tool at startup, before the port is handed to the assistant. The tool
 // set is fixed from then on. What a tool works on may still change while the
 // application runs: a tool function looks up the objects it needs on every call
-// (see app/app.hpp) instead of keeping references to them.
+// (see app/app.h) instead of keeping references to them.
 
 // reflect-cpp is third-party code: switch off compiler and code-analysis warnings while
 // its headers are read. Doing it here, and not only in the project settings, also covers
@@ -42,7 +42,7 @@
 #include <utility>
 #include <variant>
 
-#include "toolport/port_interface.hpp"
+#include "toolport/port_interface.h"
 
 namespace toolport {
 

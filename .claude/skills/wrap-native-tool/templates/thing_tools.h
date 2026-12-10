@@ -1,20 +1,20 @@
 #pragma once
 
-// TEMPLATE: copy to native/app/include/app/<topic>_tools.hpp and replace Thing / thing.
+// TEMPLATE: copy to native/app/include/app/<topic>_tools.h and replace Thing / thing.
 // See ../PLAYBOOK.md. As it stands it wraps BuildingModel::walls() and delete_wall(),
 // which stand in for "existing application code".
 //
 // Tool set: <topic>. Every property of an argument type has a description; result
 // types need none.
 
-#include <toolport/tool_port.hpp>
+#include <toolport/tool_port.h>
 
 #include <optional>
 #include <string>
 #include <vector>
 
-#include "app/app.hpp"
-#include "app/building_model.hpp"
+#include "app/app.h"
+#include "app/building_model.h"
 
 namespace app {
 

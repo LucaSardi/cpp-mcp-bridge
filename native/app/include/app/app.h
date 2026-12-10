@@ -10,7 +10,7 @@
 #include <memory>
 #include <mutex>
 
-#include "app/building_model.hpp"
+#include "app/building_model.h"
 
 namespace app {
 

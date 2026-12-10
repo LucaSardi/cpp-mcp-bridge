@@ -8,8 +8,8 @@ and the C# side pick up every registered tool on their own. You write three thin
 2. a **tool function** that maps the arguments onto code the application already has,
 3. a **registration** with name, description and annotations.
 
-Working examples: `native/app/include/app/wall_tools.hpp` (free function with lambdas)
-and `room_tools.hpp` (class with member functions, larger nested types).
+Working examples: `native/app/include/app/wall_tools.h` (free function with lambdas)
+and `room_tools.h` (class with member functions, larger nested types).
 Copyable skeletons: `templates/` next to this file.
 
 ## The one rule about scope
@@ -77,7 +77,7 @@ Rules:
 - Return the **ids** of what was created or changed, so the model can chain calls.
 - Return what the model needs to answer the user, not everything the application
   knows. Large results cost context on every call. Offer a switch (see `ScheduleDetail`
-  in `room_tools.hpp`) when parts are only sometimes needed.
+  in `room_tools.h`) when parts are only sometimes needed.
 - For a tool that changes several things, return per-item results and totals, plus a
   `warnings` list for things that worked but deserve a second look.
 
@@ -96,7 +96,7 @@ toolport::ToolResult<AddThingResult> add_thing(const AddThingArgs& args) const {
 - **Look up the context on every call.** Tools are registered once; documents come
   and go. Keep a reference to the object that lives as long as the process (`App`) and
   ask it for the current document at the start of each call (`current_model`, in
-  `app/current_model.hpp`). Hold the returned `shared_ptr` for the whole call. Never
+  `app/current_model.h`). Hold the returned `shared_ptr` for the whole call. Never
   capture a document, a view or a selection in the lambda or the class.
 - **Check first, then change.** If the third of five items is invalid, nothing should
   have been written. Where the application has an undo transaction, open one.
@@ -170,7 +170,7 @@ Test through the port with JSON text, the way the model calls it
 
 ## Step 7: Wire up and run
 
-1. Add the `.hpp` / `.cpp` to `vs/app_core.vcxproj`, the test file to
+1. Add the `.h` / `.cpp` to `vs/app_core.vcxproj`, the test file to
    `vs/native_tests.vcxproj`.
 2. Call the register function in `native/app/src/main.cpp` next to the others.
 3. Build and run:

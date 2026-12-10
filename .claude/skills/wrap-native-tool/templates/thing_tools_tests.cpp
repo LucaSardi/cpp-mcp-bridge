@@ -6,9 +6,9 @@
 
 #include <memory>
 
-#include "app/app.hpp"
-#include "app/building_model.hpp"
-#include "app/thing_tools.hpp"
+#include "app/app.h"
+#include "app/building_model.h"
+#include "app/thing_tools.h"
 
 using Catch::Matchers::ContainsSubstring;
 using toolport::InvokeStatus;

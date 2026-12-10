@@ -3,9 +3,9 @@
 
 #include <memory>
 
-#include "app/app.hpp"
-#include "app/building_model.hpp"
-#include "app/wall_tools.hpp"
+#include "app/app.h"
+#include "app/building_model.h"
+#include "app/wall_tools.h"
 
 using Catch::Matchers::ContainsSubstring;
 using toolport::InvokeStatus;

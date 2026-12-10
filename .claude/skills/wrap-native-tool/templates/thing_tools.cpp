@@ -1,12 +1,12 @@
 // TEMPLATE: copy to native/app/src/<topic>_tools.cpp. See ../PLAYBOOK.md.
 
-#include "app/thing_tools.hpp"
+#include "app/thing_tools.h"
 
 #include <algorithm>
 #include <functional>
 #include <set>
 
-#include "app/current_model.hpp"
+#include "app/current_model.h"
 
 namespace app {
 

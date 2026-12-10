@@ -1,6 +1,6 @@
-#include "app/wall_tools.hpp"
+#include "app/wall_tools.h"
 
-#include "app/current_model.hpp"
+#include "app/current_model.h"
 
 #include <algorithm>
 #include <map>

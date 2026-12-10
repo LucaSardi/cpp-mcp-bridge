@@ -1,4 +1,4 @@
-#include "app/building_model.hpp"
+#include "app/building_model.h"
 
 #include <algorithm>
 #include <cstdio>

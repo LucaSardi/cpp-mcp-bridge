@@ -25,7 +25,7 @@
   <Import Project="Native.Config.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="Native.props" />
-  <!-- Only the std-only port_interface.hpp is visible here; reflect-cpp is never compiled under /clr. -->
+  <!-- Only the std-only port_interface.h is visible here; reflect-cpp is never compiled under /clr. -->
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(BridgeIncludes);$(ToolportIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
