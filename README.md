@@ -37,8 +37,13 @@ reads the list once. What the tools work on is not fixed; see
 | `dotnet/Assistant/` | MCP side: `NativeMcpTool`, `NativeToolRegistration`, `SchemaNormalizer`, `McpToolDefinition`, `Mcp/Mock/*` |
 | `dotnet/Assistant/RealSdk/` | The same C# side with the real MCP SDK — reference file, excluded from the build |
 | `dotnet/Assistant.Tests/` | NUnit tests with a fake port |
+| `.claude/skills/wrap-native-tool/` | How to add a tool that wraps existing application code: `PLAYBOOK.md` for developers, `SKILL.md` for coding agents, copyable `templates/` |
 
 ## Registering a tool (C++)
+
+Adding a tool of your own? Follow the
+[playbook](.claude/skills/wrap-native-tool/PLAYBOOK.md); the sections below explain the
+pieces it uses.
 
 Input and output are plain structs. Field names become JSON keys; `rfl::Description`
 becomes `description`, `rfl::Validator` becomes `minimum`/`exclusiveMinimum`/… in the
