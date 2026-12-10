@@ -154,6 +154,18 @@ namespace Assistant
         }
 
         /// <summary>
+        /// Lets the client list the tools and logs the full MCP definition of one of them.
+        /// Blocking wrapper for the C++/CLI bridge.
+        /// </summary>
+        public void ShowTool(string name)
+        {
+            if (!IsRunning) throw new InvalidOperationException("Call Start() first.");
+            JsonArray tools = _client.ListToolsAsync().GetAwaiter().GetResult();
+            JsonObject tool = tools.OfType<JsonObject>().FirstOrDefault(t => (string)t["name"] == name);
+            _log.WriteLine(tool == null ? "[C# chat]  no tool named '" + name + "'" : tool.ToJsonString(McpJson.Indented));
+        }
+
+        /// <summary>
         /// Lets the client call one tool and logs the outcome. Blocking wrapper for the
         /// C++/CLI bridge, so the native demo can call tools between its own steps.
         /// </summary>

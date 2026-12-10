@@ -72,6 +72,22 @@ void run_demo()
     }
 }
 
+void show_tool(const std::string& name)
+{
+    try
+    {
+        if (BridgeState::Host == nullptr)
+        {
+            throw gcnew InvalidOperationException("assistant_bridge::start() was not called");
+        }
+        BridgeState::Host->ShowTool(AssistantBridge::FromUtf8(name));
+    }
+    catch (Exception^ e)
+    {
+        AssistantBridge::RethrowAsNative(e);
+    }
+}
+
 void call_tool(const std::string& name, const std::string& args_json)
 {
     try

@@ -29,11 +29,17 @@
   <!-- Catch2 from its single-file distribution; catch2_shim maps the <catch2/...> includes onto it. -->
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(MSBuildThisFileDirectory)catch2_shim;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(AppIncludes);$(ToolportIncludes);$(PlainportIncludes);$(PlainAppIncludes);$(MSBuildThisFileDirectory)catch2_shim;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\native\tests\contract_tests.cpp" />
+    <ClCompile Include="..\native\tests\plain_json_tests.cpp" />
+    <ClCompile Include="..\native\tests\plain_port_tests.cpp" />
+    <ClCompile Include="..\native\tests\plain_wall_tools_tests.cpp" />
+    <ClCompile Include="..\native\plain_app\src\wall_tools.cpp">
+      <ObjectFileName>$(IntDir)plain_wall_tools.obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\native\tests\room_tools_tests.cpp" />
     <ClCompile Include="..\native\tests\tool_port_tests.cpp" />
     <ClCompile Include="..\native\tests\wall_tools_tests.cpp" />
@@ -47,6 +53,9 @@
     </ProjectReference>
     <ProjectReference Include="toolport.vcxproj">
       <Project>{0D9C1B6A-7E24-4F3B-8A11-5B6E9C3D2F02}</Project>
+    </ProjectReference>
+    <ProjectReference Include="plainport.vcxproj">
+      <Project>{AB99A5EA-075E-4FC4-9FB4-FC4B97810E1C}</Project>
     </ProjectReference>
     <ProjectReference Include="reflectcpp.vcxproj">
       <Project>{6F0B5A0E-3C1D-4B7A-9E55-1C8D2A7B4F01}</Project>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{A97A56F3-697A-4946-BAF7-A7887E0FC65F}</ProjectGuid>
+    <RootNamespace>PlainApp</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="Native.Config.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="Native.props" />
+  <!--
+    No third-party include paths and no reference to reflectcpp, toolport or app_core:
+    the model and App sources are compiled in directly, so nothing built with
+    reflect-cpp is linked.
+  -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(PlainAppIncludes);$(PlainportIncludes);$(AppIncludes);$(ToolportIncludes);$(BridgeIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <WarningLevel>Level4</WarningLevel>
+    </ClCompile>
+    <!-- A native project does not link a C++/CLI project's import library through the project reference. -->
+    <Link>
+      <AdditionalLibraryDirectories>$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>AssistantBridge.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\native\plain_app\src\main.cpp" />
+    <ClCompile Include="..\native\plain_app\src\wall_tools.cpp" />
+    <ClCompile Include="..\native\app\src\app.cpp" />
+    <ClCompile Include="..\native\app\src\building_model.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\native\plain_app\include\plain_app\wall_tools.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="plainport.vcxproj">
+      <Project>{AB99A5EA-075E-4FC4-9FB4-FC4B97810E1C}</Project>
+    </ProjectReference>
+    <ProjectReference Include="AssistantBridge.vcxproj">
+      <Project>{B48D2F71-5A3C-4E9B-A7D4-2E6C8F1B9A04}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <!-- The managed assemblies next to the exe, and the binding redirects as PlainApp.exe.config. -->
+  <Target Name="CopyAssistantAssemblies" AfterTargets="Build">
+    <ItemGroup>
+      <AssistantOutput Include="$(AssistantDotnetOutput)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(AssistantOutput)" DestinationFiles="@(AssistantOutput->'$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy Condition="Exists('$(AssistantDotnetOutput)Assistant.dll.config')" SourceFiles="$(AssistantDotnetOutput)Assistant.dll.config" DestinationFiles="$(OutDir)PlainApp.exe.config" SkipUnchangedFiles="true" />
+  </Target>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

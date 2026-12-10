@@ -27,6 +27,10 @@ ASSISTANT_BRIDGE_API void start(toolport::IToolPort& port);
 /// some of them. Every call goes C# -> C++/CLI -> C++ and back.
 ASSISTANT_BRIDGE_API void run_demo();
 
+/// Lets the mocked MCP client list the tools and print the full definition of one of
+/// them (name, description, annotations, input schema) as the client received it.
+ASSISTANT_BRIDGE_API void show_tool(const std::string& name);
+
 /// Lets the mocked MCP client call one tool and print the outcome, like a single step
 /// of run_demo(). `args_json` is the arguments object as UTF-8 JSON text.
 ASSISTANT_BRIDGE_API void call_tool(const std::string& name, const std::string& args_json);

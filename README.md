@@ -30,6 +30,8 @@ reads the list once. What the tools work on is not fixed; see
 | Path | What |
 |---|---|
 | `native/toolport/` | The port. `port_interface.h` (std-only, what the bridge sees), `tool_port.h/.cpp` (typed + dynamic registration via [reflect-cpp](https://github.com/getml/reflect-cpp)) |
+| `native/plainport/` | A second port without any third-party library: own JSON reader and writer (`json.h`), arguments declared by hand (`schema.h`), `port.h`. See [The plain port](#the-plain-port-no-third-party-library) |
+| `native/plain_app/` | `PlainApp.exe`: the wall tools on the plain port, run through the same bridge |
 | `native/app/` | The application: `App` (holds the current model), domain model, two tool sets (`wall_tools.h`: free function with lambdas; `room_tools.h`: class with member functions and larger nested types), `main.cpp` |
 | `native/tests/` | Catch2 tests for port and tools |
 | `bridge/` | C++/CLI: `assistant_bridge.h` (native API for the app), `ManagedToolPort` (implements the C# `IToolPort`), UTF-8 marshaling |
@@ -203,6 +205,71 @@ Tools whose shape is not known at compile time (plugins, scripts) use
 `port.add_dynamic(info, inputSchemaJson, outputSchemaJson, handler)` with raw JSON; the
 handler returns `ToolResult<std::string>` (result JSON or failure) or throws `ToolError`.
 They are registered at startup like every other tool.
+
+## The plain port: no third-party library
+
+`plainport::Port` (`native/plainport/`) does the same job as `toolport::ToolPort` and
+attaches to the assistant the same way: both implement `toolport::IToolPort`, which is
+all the bridge sees. It uses the standard library only. JSON is read and written by
+its own code, and nothing is generated: you declare the arguments by hand.
+
+```cpp
+port.add(
+    {.name = "add_wall",
+     .title = "Add wall",
+     .description = "Adds a straight wall to a storey and returns its id.",
+     .annotations = {.readOnlyHint = false, .destructiveHint = false,
+                     .idempotentHint = false, .openWorldHint = false}},
+    Schema::object()
+        .required("storey", "Storey to place the wall on, e.g. EG", Schema::string().min_length(1))
+        .required("material", "Material of the load-bearing layer", Schema::one_of({"Concrete", "Brick", "Timber"}))
+        .required("length_mm", "Wall length in millimetres", Schema::number().exclusive_min(0))
+        .required("openings", "Openings (doors/windows); may be empty", Schema::array(opening_schema()))
+        .optional("layer", "CAD layer to put the wall on", Schema::string()),
+    [&app](const json::Value& args) -> toolport::ToolResult<std::string> {
+      const auto model = app::current_model(app);
+      app::WallData wall{.storey = args["storey"].as_string(),
+                         .length_mm = args["length_mm"].as_number()};
+      if (args.has("layer")) wall.layer = args["layer"].as_string();
+      for (const json::Value& opening : args["openings"].items()) {
+        if (opening["width_mm"].as_number() >= wall.length_mm)
+          return toolport::failure("An opening is wider than the wall", "opening_too_wide");
+      }
+      json::Writer out;
+      out.begin_object().member("id", model->add_wall(std::move(wall))).end_object();
+      return out.str();
+    });
+```
+
+The `Schema` is used twice: it is written out as the JSON Schema the model reads, and
+every call is checked against it before the tool runs (types, required and unknown
+fields, enum values, ranges, lengths, patterns, nested objects and lists). A member
+cannot be declared without a description. The tool function therefore reads the
+arguments without checking them again.
+
+| | `toolport::ToolPort` | `plainport::Port` |
+|---|---|---|
+| Dependencies | reflect-cpp | standard library |
+| Arguments | a C++ struct | a `Schema`, read from `json::Value` |
+| Result | a C++ struct | JSON text written with `json::Writer` |
+| Input schema | generated | written from the `Schema` |
+| Output schema | generated | none; the result goes to the model as text |
+| Enum ↔ text | automatic | by hand |
+| Schema and code disagree | cannot happen, one struct is both | possible; it shows at run time as an `internal_error` |
+| Result is valid JSON | by construction | the port parses what the tool returned and rejects anything but a JSON object |
+
+Failure reporting (`toolport::failure`, `toolport::ToolError`, the codes), the
+dispatcher and the per-call model lookup are the same on both ports; they share
+`toolport/tool_common.h`.
+
+`PlainApp.exe` (`native/plain_app/`) registers `get_walls`, `add_wall` and
+`delete_wall` on the plain port and drives the mocked MCP client through the bridge.
+It links nothing that was built with reflect-cpp. A test calls both versions of the
+wall tools with the same arguments and expects the same outcome.
+
+What the own JSON code does not do: it does not check that string bytes are valid
+UTF-8 (they pass through unchanged), numbers are IEEE doubles (integers are exact up
+to 2^53), and nesting is limited to 64 levels.
 
 ## Data flow of one call
 
