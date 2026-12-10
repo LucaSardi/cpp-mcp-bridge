@@ -36,6 +36,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\native\toolport\include\toolport\port_interface.h" />
+    <ClInclude Include="..\native\toolport\include\toolport\tool_common.h" />
     <ClInclude Include="..\native\toolport\include\toolport\tool_port.h" />
   </ItemGroup>
   <ItemGroup>
