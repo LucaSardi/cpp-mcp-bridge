@@ -36,7 +36,7 @@ reads the list once. What the tools work on is not fixed; see
 | `dotnet/Assistant/Contracts/` | `IToolPort`, `ToolDescriptor`, … — the contract between bridge and C# (namespace `Assistant.Contracts`, part of `Assistant.dll`) |
 | `dotnet/Assistant/` | MCP side: `NativeMcpTool`, `NativeToolRegistration`, `SchemaNormalizer`, `McpToolDefinition`, `Mcp/Mock/*` |
 | `dotnet/Assistant/RealSdk/` | The same C# side with the real MCP SDK — reference file, excluded from the build |
-| `dotnet/Assistant.Tests/` | NUnit tests with a fake port |
+| `dotnet/Assistant.Tests/` | NUnit tests; the port is mocked with Moq |
 | `.claude/skills/wrap-native-tool/` | How to add a tool that wraps existing application code: `PLAYBOOK.md` for developers, `SKILL.md` for coding agents, copyable `templates/` |
 
 ## Registering a tool (C++)

@@ -4,15 +4,16 @@ using System.Threading;
 using System.Threading.Tasks;
 using Assistant.Contracts;
 using Assistant.Mcp;
+using Moq;
 using NUnit.Framework;
 
 namespace Assistant.Tests
 {
     public class NativeMcpToolTests
     {
-        private static Task<JsonObject> Call(FakeToolPort port, ToolDescriptor descriptor, string argumentsJson)
+        private static Task<JsonObject> Call(Mock<IToolPort> port, ToolDescriptor descriptor, string argumentsJson)
         {
-            var tool = new NativeMcpTool(port, descriptor);
+            var tool = new NativeMcpTool(port.Object, descriptor);
             var arguments = argumentsJson == null ? null : (JsonObject)JsonNode.Parse(argumentsJson);
             return tool.InvokeAsync(arguments, CancellationToken.None);
         }
@@ -20,9 +21,9 @@ namespace Assistant.Tests
         [Test]
         public async Task Success_returns_text_and_structured_content()
         {
-            var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("get", Descriptors.ReflectCppFlatSchema);
-            port.Add(descriptor, args => Descriptors.Ok("{\"id\":\"W-001\"}"));
+            var port = MockPort.With(descriptor);
+            port.Setup(p => p.Invoke("get", It.IsAny<string>())).Returns(Descriptors.Ok("{\"id\":\"W-001\"}"));
 
             JsonObject result = await Call(port, descriptor, "{\"id\":\"x\"}");
 
@@ -35,9 +36,9 @@ namespace Assistant.Tests
         [Test]
         public async Task Without_output_schema_there_is_no_structured_content()
         {
-            var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("get");
-            port.Add(descriptor, args => Descriptors.Ok("{\"id\":\"W-001\"}"));
+            var port = MockPort.With(descriptor);
+            port.Setup(p => p.Invoke("get", It.IsAny<string>())).Returns(Descriptors.Ok("{\"id\":\"W-001\"}"));
 
             Assert.That((await Call(port, descriptor, "{}"))["structuredContent"], Is.Null);
         }
@@ -45,15 +46,15 @@ namespace Assistant.Tests
         [Test]
         public async Task Arguments_are_forwarded_as_json_and_null_becomes_empty_object()
         {
-            var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("get");
-            port.Add(descriptor, args => Descriptors.Ok("{}"));
+            var port = MockPort.With(descriptor);
 
             await Call(port, descriptor, "{\"storey\":\"Dachgeschoß\",\"n\":[1,2]}");
             await Call(port, descriptor, null);
 
-            Assert.That(port.Calls[0].Value, Is.EqualTo("{\"storey\":\"Dachgeschoß\",\"n\":[1,2]}"));
-            Assert.That(port.Calls[1].Value, Is.EqualTo("{}"));
+            port.Verify(p => p.Invoke("get", "{\"storey\":\"Dachgeschoß\",\"n\":[1,2]}"), Times.Once);
+            port.Verify(p => p.Invoke("get", "{}"), Times.Once);
+            port.Verify(p => p.Invoke(It.IsAny<string>(), It.IsAny<string>()), Times.Exactly(2));
         }
 
         [TestCase(ToolCallStatus.InvalidArguments, "invalid_arguments", "Invalid arguments: bad length")]
@@ -62,9 +63,9 @@ namespace Assistant.Tests
         [TestCase(ToolCallStatus.InternalError, "internal_error", "Internal error: bad length")]
         public async Task Failures_go_to_the_model_with_isError_and_the_code_in_meta(ToolCallStatus status, string code, string expectedText)
         {
-            var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("t", Descriptors.ReflectCppFlatSchema);
-            port.Add(descriptor, args => ToolCallResult.Failure(status, "bad length", code));
+            var port = MockPort.With(descriptor);
+            port.Setup(p => p.Invoke("t", It.IsAny<string>())).Returns(ToolCallResult.Failure(status, "bad length", code));
 
             JsonObject result = await Call(port, descriptor, "{}");
 
@@ -77,9 +78,8 @@ namespace Assistant.Tests
         [Test]
         public async Task Successful_results_carry_no_meta()
         {
-            var port = new FakeToolPort();
             var descriptor = Descriptors.Simple("t");
-            port.Add(descriptor, args => Descriptors.Ok("{}"));
+            var port = MockPort.With(descriptor);
 
             Assert.That((await Call(port, descriptor, "{}"))["_meta"], Is.Null);
         }

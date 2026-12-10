@@ -36,6 +36,8 @@ Check the generated `obj/project.assets.json` for the exact list before distribu
 |---|---|---|---|---|
 | [Catch2](https://github.com/catchorg/Catch2) | v3.9.1 | `native_tests` | BSL-1.0 | [licenses/Catch2.txt](licenses/Catch2.txt) |
 | [NUnit](https://github.com/nunit/nunit) | 4.6.1 | `Assistant.Tests` | MIT | [licenses/NUnit.txt](licenses/NUnit.txt) |
+| [Moq](https://github.com/moq/moq) | 4.21.0 | `Assistant.Tests` (mocked tool port) | BSD-3-Clause | [upstream](https://github.com/moq/moq/blob/v4.21.0/License.txt) |
+| [Castle.Core](https://github.com/castleproject/Core) | 5.2.1 | `Assistant.Tests` (dependency of Moq) | Apache-2.0 | [licenses/Castle.Core.txt](licenses/Castle.Core.txt) |
 | [NUnit3TestAdapter](https://github.com/nunit/nunit3-vs-adapter) | 5.1.0 | `Assistant.Tests` (test runner integration) | MIT | [licenses/NUnit3TestAdapter.txt](licenses/NUnit3TestAdapter.txt) |
 | [NUnit.Analyzers](https://github.com/nunit/nunit.analyzers) | 4.15.0 | `Assistant.Tests` (compile-time checks) | MIT | [licenses/NUnit.Analyzers.txt](licenses/NUnit.Analyzers.txt) |
 | [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) | 17.11.1 | `Assistant.Tests` | MIT | [licenses/vstest.txt](licenses/vstest.txt) |

@@ -2,42 +2,26 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Assistant.Contracts;
+using Moq;
 
 namespace Assistant.Tests
 {
-    /// <summary>In-memory IToolPort, standing in for the C++/CLI ManagedToolPort.</summary>
-    internal sealed class FakeToolPort : IToolPort
+    /// <summary>Creates the mocked IToolPort the tests use in place of the C++/CLI ManagedToolPort.</summary>
+    internal static class MockPort
     {
-        private readonly SortedDictionary<string, Entry> _tools = new SortedDictionary<string, Entry>(StringComparer.Ordinal);
-
-        public List<KeyValuePair<string, string>> Calls { get; } = new List<KeyValuePair<string, string>>();
-
-        public void Add(ToolDescriptor descriptor, Func<string, ToolCallResult> handler)
+        /// <summary>
+        /// A port that lists <paramref name="tools"/> sorted by name, as the native port does,
+        /// and answers every call with an empty object. Tests add their own Setup for the
+        /// calls they care about and Verify what reached the port.
+        /// </summary>
+        public static Mock<IToolPort> With(params ToolDescriptor[] tools)
         {
-            _tools[descriptor.Name] = new Entry { Descriptor = descriptor, Handler = handler };
-        }
-
-        public IReadOnlyList<ToolDescriptor> ListTools()
-        {
-            return _tools.Values.Select(e => e.Descriptor).ToList();
-        }
-
-        public ToolCallResult Invoke(string toolName, string argumentsJson)
-        {
-            Calls.Add(new KeyValuePair<string, string>(toolName, argumentsJson));
-            Entry entry;
-            if (!_tools.TryGetValue(toolName, out entry))
-            {
-                return ToolCallResult.Failure(ToolCallStatus.UnknownTool, "Unknown tool '" + toolName + "'", ToolErrorCodes.UnknownTool);
-            }
-            return entry.Handler(argumentsJson);
-        }
-
-
-        private sealed class Entry
-        {
-            public ToolDescriptor Descriptor;
-            public Func<string, ToolCallResult> Handler;
+            var port = new Mock<IToolPort>();
+            port.Setup(p => p.ListTools())
+                .Returns(tools.OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
+            port.Setup(p => p.Invoke(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns(ToolCallResult.Success("{}"));
+            return port;
         }
     }
 
