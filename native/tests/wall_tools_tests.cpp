@@ -143,3 +143,12 @@ TEST_CASE("non-ASCII text survives the round trip (UTF-8)") {
   CHECK_THAT(walls.json, ContainsSubstring(R"("storey":"Dachgeschoß")"));
   CHECK_THAT(walls.json, ContainsSubstring(R"("layer":"Wände_DG")"));
 }
+
+TEST_CASE("wall id pattern") {
+  Fixture f;
+
+  // An id of the wrong form never reaches the tool.
+  auto bad_id = f.port.invoke("delete_wall", R"({"id":"wall 1"})");
+  CHECK(bad_id.status == InvokeStatus::InvalidArguments);
+  CHECK(f.port.invoke("delete_wall", R"({"id":"W-777"})").error.code == "not_found");
+}

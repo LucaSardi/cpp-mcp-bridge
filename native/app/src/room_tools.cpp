@@ -34,7 +34,7 @@ Finish to_contract(const FinishData& f) {
 }
 
 FixtureData to_domain(const Fixture& f) {
-  return FixtureData{.type = f.type.value(), .position = to_domain(f.position.value()), .note = f.note};
+  return FixtureData{.type = f.type.value(), .position = to_domain(f.position.value()), .note = f.note.value()};
 }
 
 Fixture to_contract(const FixtureData& f) {
@@ -113,10 +113,7 @@ void RoomTools::register_on(toolport::ToolPort& port) const {
 toolport::ToolResult<AddRoomsResult> RoomTools::add_rooms(const AddRoomsArgs& args) const {
   const auto model = current_model(*app_);
 
-  const auto& specs = args.rooms.value();
-  if (specs.empty()) {
-    return toolport::failure("No rooms given", "no_rooms");
-  }
+  const auto& specs = args.rooms.value().value();  // at least one: the validator saw to it
 
   std::set<std::string> known_walls;
   for (const auto& wall : model->walls()) {
@@ -138,19 +135,21 @@ toolport::ToolResult<AddRoomsResult> RoomTools::add_rooms(const AddRoomsArgs& ar
   std::vector<RoomData> rooms;
   std::vector<RoomWarning> warnings;
   for (const auto& spec : specs) {
-    RoomData room{.name = spec.name.value(),
+    RoomData room{.name = spec.name.value().value(),
                   .storey = args.storey.value(),
-                  .usage = spec.usage,
-                  .wall_ids = spec.wall_ids.value(),
+                  .usage = spec.usage.value(),
                   .finishes = default_finishes,
                   .ceiling_height_mm = default_height};
-    for (const auto& point : spec.outline.value()) {
+    for (const auto& wall_id : spec.wall_ids.value()) {
+      room.wall_ids.push_back(wall_id.value());
+    }
+    for (const auto& point : spec.outline.value().value()) {
       room.outline.push_back(to_domain(point));
     }
-    if (room.outline.size() < 3 || area_m2(room.outline) <= 0) {
-      return toolport::failure(
-          "Room '" + room.name + "' needs an outline of at least 3 points that encloses an area",
-          "invalid_outline");
+    // The schema guarantees three points; that they enclose an area is for the tool to check.
+    if (area_m2(room.outline) <= 0) {
+      return toolport::failure("The outline of room '" + room.name + "' does not enclose an area",
+                               "invalid_outline");
     }
     for (const auto& wall_id : room.wall_ids) {
       if (!known_walls.contains(wall_id)) {
@@ -216,9 +215,9 @@ GetRoomScheduleResult RoomTools::get_room_schedule(const GetRoomScheduleArgs& ar
   bool with_finishes = true;
   bool with_fixtures = true;
   if (const auto& detail = args.detail.value()) {
-    with_walls = detail->walls.value().value_or(true);
-    with_finishes = detail->finishes.value().value_or(true);
-    with_fixtures = detail->fixtures.value().value_or(true);
+    with_walls = detail->walls.value().value();
+    with_finishes = detail->finishes.value().value();
+    with_fixtures = detail->fixtures.value().value();
   }
 
   std::map<std::string, WallData> walls_by_id;

@@ -96,11 +96,11 @@ void register_wall_tools(toolport::ToolPort& port, App& app) {
       [&app](const AddWallArgs& args) -> toolport::ToolResult<AddWallResult> {
         const auto model = current_model(app);
         WallData wall{.storey = args.storey.value(),
-                      .material = args.material,
+                      .material = args.material.value(),
                       .length_mm = args.length_mm.value().value(),
                       .height_mm = args.height_mm.value().value(),
                       .openings = {},
-                      .layer = args.layer};
+                      .layer = args.layer.value()};
         for (const auto& o : args.openings.value()) {
           if (o.width_mm.value().value() >= wall.length_mm) {
             return toolport::failure("An opening is wider than the wall", "opening_too_wide");
@@ -121,11 +121,12 @@ void register_wall_tools(toolport::ToolPort& port, App& app) {
       // Form 2: success flag, output and error as out-parameters.
       [&app](const DeleteWallArgs& args, DeleteWallResult& out, toolport::ToolFailure& error) {
         const auto model = current_model(app);
-        if (!model->delete_wall(args.id.value())) {
-          error = {.message = "No wall with id '" + args.id.value() + "'", .code = "not_found"};
+        const std::string& id = args.id.value().value();
+        if (!model->delete_wall(id)) {
+          error = {.message = "No wall with id '" + id + "'", .code = "not_found"};
           return false;
         }
-        out.deleted_id = args.id.value();
+        out.deleted_id = id;
         return true;
       });
 

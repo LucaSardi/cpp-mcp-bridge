@@ -68,10 +68,24 @@ TEST_CASE("room tools: registration and nested schema") {
   // Nested types appear as definitions, with descriptions, enums and validators.
   const auto& schema = add_rooms.inputSchemaJson;
   CHECK_THAT(schema, ContainsSubstring(R"("description":"Rooms to create; all are created or none")"));
-  CHECK_THAT(schema, ContainsSubstring(R"("enum":["Living","Kitchen","Bath","Corridor","Storage"])"));
   CHECK_THAT(schema, ContainsSubstring(R"("enum":["Floor","Wall","Ceiling"])"));
   CHECK_THAT(schema, ContainsSubstring(R"("exclusiveMinimum":0)"));
   CHECK_THAT(schema, ContainsSubstring(R"("required":["storey","rooms"])"));  // defaults is optional
+
+  // An enum with value descriptions becomes a list of described constants.
+  CHECK_THAT(schema, ContainsSubstring(R"({"description":"Bathroom, shower room or WC","const":"Bath"})"));
+  // Sizes of lists and strings, a range, a pattern.
+  CHECK_THAT(schema, ContainsSubstring(R"("items":{"$ref":"#/$defs/app__RoomSpec"},"minItems":1)"));
+  CHECK_THAT(schema, ContainsSubstring(R"("items":{"$ref":"#/$defs/app__Point"},"minItems":3)"));
+  CHECK_THAT(schema, ContainsSubstring(R"("description":"Room name shown in plans, e.g. Kitchen","minLength":1)"));
+  CHECK_THAT(schema, ContainsSubstring(R"("allOf":[{"minimum":1800.0,"type":"number"},{"maximum":6000.0,"type":"number"}])"));
+  CHECK_THAT(schema, ContainsSubstring(R"("items":{"type":"string","pattern":"^W-[0-9]{3}$"})"));
+
+  // A default: in the schema, and not required.
+  const auto& schedule_schema = tools[1].inputSchemaJson;
+  CHECK_THAT(schedule_schema, ContainsSubstring(R"("description":"Include the fixtures of each room")"));
+  CHECK_THAT(schedule_schema, ContainsSubstring(R"("default":true)"));
+  CHECK_THAT(schedule_schema, !ContainsSubstring(R"("required":["walls")"));
 
   REQUIRE(tools[1].outputSchemaJson.has_value());
   CHECK_THAT(*tools[1].outputSchemaJson, ContainsSubstring(R"("by_usage")"));
@@ -111,15 +125,39 @@ TEST_CASE("add_rooms is all or nothing") {
     CHECK(r.error.code == "unknown_wall");
     CHECK(r.error.message == "Room 'Store' refers to unknown wall 'W-999'");
   }
-  SECTION("outline with two points") {
+  SECTION("outline without area: only the tool can tell") {
     auto r = f.port.invoke("add_rooms", R"({"storey":"EG","rooms":[
-      {"name":"Line","usage":"Storage","outline":[{"x_mm":0,"y_mm":0},{"x_mm":1000,"y_mm":0}],"wall_ids":[],"finishes":[],"fixtures":[]}]})");
+      {"name":"Line","usage":"Storage","outline":[{"x_mm":0,"y_mm":0},{"x_mm":1000,"y_mm":0},{"x_mm":2000,"y_mm":0}],"wall_ids":[],"finishes":[],"fixtures":[]}]})");
     CHECK(r.status == InvokeStatus::ToolFailed);
     CHECK(r.error.code == "invalid_outline");
   }
+  // The rest is caught by validators while the arguments are parsed; the tool does not run.
+  SECTION("outline with two points") {
+    auto r = f.port.invoke("add_rooms", R"({"storey":"EG","rooms":[
+      {"name":"Line","usage":"Storage","outline":[{"x_mm":0,"y_mm":0},{"x_mm":1000,"y_mm":0}],"wall_ids":[],"finishes":[],"fixtures":[]}]})");
+    CHECK(r.status == InvokeStatus::InvalidArguments);
+    CHECK_THAT(r.error.message, ContainsSubstring("outline"));
+  }
   SECTION("no rooms") {
     auto r = f.port.invoke("add_rooms", R"({"storey":"EG","rooms":[]})");
-    CHECK(r.error.code == "no_rooms");
+    CHECK(r.status == InvokeStatus::InvalidArguments);
+  }
+  SECTION("empty name, wall id of the wrong form, ceiling out of range") {
+    const std::string room = R"({"storey":"EG","rooms":[{"name":"NAME","usage":"Storage",
+      "outline":[{"x_mm":0,"y_mm":0},{"x_mm":1000,"y_mm":0},{"x_mm":1000,"y_mm":1000}],
+      "wall_ids":[WALLS],"finishes":[],"fixtures":[]CEILING}]})";
+    const auto with = [&](std::string name, std::string walls, std::string ceiling) {
+      std::string json = room;
+      json.replace(json.find("NAME"), 4, name);
+      json.replace(json.find("WALLS"), 5, walls);
+      json.replace(json.find("CEILING"), 7, ceiling);
+      return f.port.invoke("add_rooms", json);
+    };
+    CHECK(with("Store", "", "").status == InvokeStatus::Ok);
+    f.app.open_model(app::BuildingModel::sample());  // undo the room just added
+    CHECK(with("", "", "").status == InvokeStatus::InvalidArguments);
+    CHECK(with("Store", R"("wall 1")", "").status == InvokeStatus::InvalidArguments);
+    CHECK(with("Store", "", R"(,"ceiling_height_mm":900)").status == InvokeStatus::InvalidArguments);
   }
   SECTION("validator deep inside the nesting") {
     auto r = f.port.invoke("add_rooms", R"({"storey":"EG","rooms":[

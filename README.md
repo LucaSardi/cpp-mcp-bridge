@@ -71,6 +71,47 @@ A tool definition carries `name`, `title`, `description`, `inputSchema`, `output
 and `annotations` (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`,
 `openWorldHint`). A name can be registered only once.
 
+### What an argument type can say
+
+The argument structs are the whole contract: what the model reads and what the port
+checks. Every property of an argument type has a description; a test
+(`native/tests/contract_tests.cpp`) fails with the property's name if one is missing.
+Result types need none.
+
+| In the struct | In the schema | Checked on parse |
+|---|---|---|
+| `rfl::Description<"...", T>` | `description` | |
+| `std::optional<T>` | not in `required` | |
+| `rfl::DefaultVal<T> field{value}` | not in `required`, `default` | missing → the default |
+| `enum class` | `enum: [...]` | yes |
+| `rfl::config::enum_descriptions<E>` | `oneOf: [{const, description}, ...]` | yes |
+| `rfl::Validator<double, rfl::ExclusiveMinimum<0>>` | `exclusiveMinimum` | yes |
+| `rfl::Validator<double, rfl::Minimum<a>, rfl::Maximum<b>>` | `minimum`, `maximum` | yes |
+| `rfl::Validator<std::vector<T>, rfl::Size<rfl::Minimum<n>>>` | `minItems` | yes |
+| `rfl::Validator<std::string, rfl::Size<rfl::Minimum<n>>>` | `minLength` | yes |
+| `rfl::Pattern<R"(^W-[0-9]{3}$)", "WallId">` | `pattern` | yes |
+
+```cpp
+// A description per enum value, where the names alone leave room for doubt.
+template <>
+struct rfl::config::enum_descriptions<app::RoomUsage> {
+  static constexpr bool has_descriptions = true;
+  static constexpr std::string_view get(app::RoomUsage value) { /* switch */ }
+};
+
+using WallId = rfl::Pattern<R"(^W-[0-9]{3}$)", "WallId">;
+using CeilingHeightMm = rfl::Validator<double, rfl::Minimum<1800>, rfl::Maximum<6000>>;
+
+struct ScheduleDetail {
+  // optional with a default; DefaultVal is the outermost wrapper
+  rfl::DefaultVal<rfl::Description<"Include the fixtures of each room", bool>> fixtures{true};
+};
+```
+
+What a validator catches never reaches the tool function: the call fails with
+`invalid_arguments` and a message that names the field. Keep checks that need the model
+(does this wall exist?) in the tool and report them with a code of your own.
+
 ### A tool set as a class
 
 `RoomTools` (`native/app/include/app/room_tools.hpp`) is the second tool set. Its tools
